@@ -1,0 +1,26 @@
+{
+  "name": "آية — المصحف العثماني",
+  "short_name": "آية",
+  "description": "آية — مصحف عثماني كامل يعمل بدون إنترنت: ١١٤ سورة، ٦٠٤ صفحات، بحث وتنقل وعلامات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5efe1",
+  "theme_color": "#0f3d2a",
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
