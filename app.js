@@ -42,6 +42,8 @@
 
   var SAJDA = {};
   D.sajda.forEach(function (x) { SAJDA[x[0] + ':' + x[1]] = x[2]; });
+  var RUB = {};
+  D.hizb.forEach(function (x, i) { if (i % 4 === 0) RUB[x[0] + ':' + x[1]] = (i / 4) + 1; });
 
   var AR = '٠١٢٣٤٥٦٧٨٩';
   function num(n) { return String(n).replace(/[0-9]/g, function (d) { return AR[+d]; }); }
@@ -146,6 +148,8 @@
         }
         prevS = r.s;
       }
+      var rk = r.s + ':' + r.a;
+      if (RUB[rk]) html.push('<span class="rub" title="الحزب ' + num(RUB[rk]) + '">۞</span>');
       html.push(ayahHTML(r.s, r.a));
     }
     return html.join('');
@@ -189,6 +193,13 @@
       '<h1>آية</h1>' +
       '<div class="h-sub">' + num(114) + ' سورة · ' + num(TOTAL) + ' آية · ' + num(604) + ' صفحة</div>' +
       '</div></header>';
+
+    var _dg = Math.floor(Date.now() / 86400000) % TOTAL;
+    var _dr = fromGi(_dg);
+    html += '<a class="daily" href="#/s/' + _dr.s + '/' + _dr.a + '">' +
+      '<div class="d-k">آية اليوم</div>' +
+      '<div class="d-t">' + esc(disp(_dr.s, _dr.a)) + '</div>' +
+      '<div class="d-m">سورة ' + esc(SURAHS[_dr.s - 1].name) + ' · آية ' + num(_dr.a) + '</div></a>';
 
     if (st.last) {
       var L = st.last;
@@ -374,7 +385,7 @@
       '<li>الأحزاب: ' + num(60) + '</li><li>مواضع السجود: ' + num(D.sajda.length) + '</li>' +
       '</ul>' +
       '<p class="dim">تمت مقارنة كل آية في التطبيق بالملف الأصلي عند البناء: ' + num(TOTAL) + ' آية، صفر اختلاف.</p>' +
-      '<p class="dim">الخط: Amiri Quran (رخصة SIL OFL).</p>';
+      '<p class="dim">الخط: Noto Naskh Arabic (رخصة SIL Open Font License 1.1) — من Google Noto، مضمَّن داخل التطبيق ليعمل دون إنترنت.</p>';
 
     html += '<h3 class="ah">حالة المراحل</h3><div class="phases">';
     rows.forEach(function (r) {
