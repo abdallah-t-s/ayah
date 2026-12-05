@@ -1,5 +1,5 @@
 /* خدمة العمل بدون إنترنت */
-var V = 'ayah-v4';
+var V = 'ayah-v5';
 var ASSETS = [
   './', './index.html', './app.css', './app.js',
   './quran-a.js', './quran-b.js', './quran-c.js', './quran-d.js', './quran-e.js', './quran-f.js', './quran-g.js', './quran.js',
