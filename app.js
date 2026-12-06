@@ -350,19 +350,51 @@
     ikhafa: 'إخفاء', ikhafa_shafawi: 'إخفاء شفتوي', iqlab: 'إقلاب', laam_shamsiyah: 'لام شمسية',
     madda_necessary: 'مد لازم', madda_normal: 'مد طبيعي', madda_obligatory: 'مد واجب', madda_permissible: 'مد جائز',
     qalaqah: 'قلقلة', slnt: 'سكت' };
+  var TJ_ORDER = ['ghunnah','ham_wasl','idgham_ghunnah','idgham_mutajanisayn','idgham_mutaqaribayn','idgham_shafawi','idgham_wo_ghunnah','ikhafa','ikhafa_shafawi','iqlab','laam_shamsiyah','madda_necessary','madda_normal','madda_obligatory','madda_permissible','qalaqah','slnt'];
+  var TJ_PARTS = [[0, 10], [11, 30], [31, 114]];
+  var TJ_CACHE = {};
   function tjOn() { return !!(st.taj && window.TJ_TEXT); }
-  function tjLoad(cb) {
-    if (window.TJ_TEXT) { cb(); return; }
+  function tjParse(str) {
+    var map = {}, parts = str.split('~');
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].split('|');
+      if (p.length < 2) continue;
+      var segs = [], ss = p[1].split(';');
+      for (var k = 0; k < ss.length; k++) {
+        var a = ss[k].split(',');
+        if (a.length < 3) continue;
+        segs.push([parseInt(a[0], 36), parseInt(a[1], 36), parseInt(a[2], 36)]);
+      }
+      map[parseInt(p[0], 36)] = segs;
+    }
+    return map;
+  }
+  function tjEntry(s, a) {
+    var key = s + ':' + a, raw = (window.TJ_TEXT || {})[key];
+    if (!raw) return null;
+    if (!TJ_CACHE[key]) TJ_CACHE[key] = tjParse(raw);
+    return TJ_CACHE[key];
+  }
+  function tjLoad(s, cb) {
+    if (tjEntry(s, 1) || (window.TJ_TEXT && window.TJ_TEXT[s + ':1'] === '')) { cb(); return; }
+    var pi = 0;
+    for (var i = 0; i < TJ_PARTS.length; i++) if (s >= TJ_PARTS[i][0] && s <= TJ_PARTS[i][1]) pi = i;
+    var L = ['a', 'b', 'c'][pi];
+    if (window['TJ_TEXT_' + L.toUpperCase()]) {
+      window.TJ_TEXT = Object.assign(window.TJ_TEXT || {}, window['TJ_TEXT_' + L.toUpperCase()]);
+      cb(); return;
+    }
     var sc = document.createElement('script');
-    sc.src = './quran-tajweed-text.js';
-    sc.onload = function () { cb(); };
+    sc.src = './tj-text-' + L + '.js';
+    sc.onload = function () {
+      window.TJ_TEXT = Object.assign(window.TJ_TEXT || {}, window['TJ_TEXT_' + L.toUpperCase()] || {});
+      cb();
+    };
     sc.onerror = function () { toast('تعذّر تحميل بيانات الأحكام'); };
     document.head.appendChild(sc);
   }
   function tjWord(s, a, w, idx) {
-    var T = window.TJ_TEXT;
-    if (!T) return esc(w);
-    var entry = T[s + ':' + a];
+    var entry = tjEntry(s, a);
     if (!entry || !entry[idx]) return esc(w);
     var segs = entry[idx], out = '', pos = 0;
     for (var i = 0; i < segs.length; i++) {
@@ -375,7 +407,7 @@
     return out;
   }
   function tjLegend() {
-    var C = window.TJ_CLASSES || [];
+    var C = TJ_ORDER;
     return '<div class="ms-lg"><b>مفتاح الأحكام</b><div class="ms-lg-w">' + C.map(function (c, i) {
       return '<span class="ms-lg-i"><i class="tj t' + i + '">◉</i>' + (TJ_AR[c] || c) + '</span>';
     }).join('') + '</div><div class="ms-lg-n">التفخيم والترقيق مش مغطى: مفيش وسم ليهم في المصدر المنشور، ومش بنشتق قواعد من عندنا. المصدر: quran.com — وسم uthmani_tajweed. التلوين متاح في ٦٠٣٨ آية من ٦٢٣٦؛ الآيات اللي النص المنشور مش متطابق فيها مع نص تنزيل كلمة بكلمة بتفضل من غير تلوين.</div></div>';
@@ -1756,9 +1788,11 @@
     if (tjb) tjb.onclick = function () {
       if (st.taj) { st.taj = 0; set('taj', 0); route(); return; }
       st.taj = 1; set('taj', 1);
-      if (window.TJ_TEXT) { route(); return; }
       tjb.textContent = 'بيحمّل…';
-      tjLoad(function () { route(); });
+      var cs = 1, hm = location.hash.match(/^#\/p\/(\d+)/);
+      if (hm) { var rp = refsPage(+hm[1]); cs = rp.length ? rp[0].s : 1; }
+      else { var hs = location.hash.match(/^#\/s\/(\d+)/); if (hs) cs = +hs[1]; }
+      tjLoad(cs, function () { route(); });
     };
 
     document.getElementById('modeBtn').onclick = function () {
