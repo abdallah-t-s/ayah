@@ -84,7 +84,8 @@
     tafsir: get('tafsir', 'ar-tafsir-muyassar'),
     hifz: get('hifz', null),
     srs: get('srs', {}),
-    notes: get('notes', {})
+    notes: get('notes', {}),
+    quiz: get('quiz', false)
   };
   var SIZES = [1.55, 1.8, 2.05, 2.35, 2.7];
   var LINES = [1.85, 2.15, 2.5];
@@ -267,6 +268,7 @@
 
     html += '<div class="quick">' +
       '<a class="sbox" href="#/search"><span class="sicon">' + ICON_SEARCH + '</span><span>ابحث في القرآن</span></a>' +
+      '<a class="sbox" href="#/themes"><span class="sicon">◈</span><span>مقاصد السور</span></a>' +
       '<button class="jbtn" id="jumpBtn">انتقل</button></div>';
 
     html += '<div class="seg" id="homeSeg">' +
@@ -725,6 +727,8 @@
       '<div class="hz-num">' + num(stt.learned) + ' / ' + num(stt.total) + ' · ' + num(pct) + '٪</div></div>' +
       '<p class="dim">جديد النهارده: ' + num(nb) + ' آية · مستحق للمراجعة: ' + num(db) + ' آية</p>' +
       '<button class="bigbtn" id="hzRun">' + (db ? 'ابدأ المراجعة' : 'ابدأ ورد اليوم') + '</button>' +
+      '<div class="opts hz-mode"><button class="opt' + (st.quiz ? '' : ' on') + '" data-mode="read">حفظ</button>' +
+      '<button class="opt' + (st.quiz ? ' on' : '') + '" data-mode="quiz">اختبار</button></div>' +
       '<div class="hz-links"><a class="linkrow" href="#/notes">ملاحظاتي</a>' +
       '<button class="linkrow" id="hzEnd">إنهاء الخطة</button></div></section>';
     html += '</div>';
@@ -753,6 +757,14 @@
     }
     var run = document.getElementById('hzRun');
     if (run) run.addEventListener('click', function () { startRun(); });
+    var mode = document.querySelector('.hz-mode');
+    if (mode) mode.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-mode]');
+      if (!b) return;
+      st.quiz = b.getAttribute('data-mode') === 'quiz';
+      set('quiz', st.quiz);
+      go('#/hifz');
+    });
     var end = document.getElementById('hzEnd');
     if (end) end.addEventListener('click', function () {
       if (!confirm('إنهاء الخطة؟ تقدّمك ومراجعاتك هتفضل محفوظة.')) return;
@@ -760,22 +772,79 @@
     });
   }
 
-  var SESS = null, SESS_I = 0;
+  var SESS = null, SESS_I = 0, QUIZ = null;
+
   function startRun() {
     var due = dueBatch(), nw = newBatch();
     SESS = due.concat(nw);
     SESS_I = 0;
+    QUIZ = null;
     if (!SESS.length) { toast('مفيش جديد ولا مراجعة النهارده — خلصت وردك'); return; }
     go('#/hifz/run');
+  }
+
+  function quizOf(x) {
+    var W = function (t) { return t.split(/\s+/).filter(function (z) { return z.length; }); };
+    var full = W(disp(x.s, x.a));
+    var total = SURAHS[x.s - 1].count;
+    var correct, hint, ask, cut = 3;
+
+    if (full.length >= 6) {
+      hint = full.slice(0, cut).join(' ');
+      correct = full.slice(cut, cut + 2).join(' ');
+      ask = 'إيه اللي بعد كده؟';
+    } else {
+      var nx = x.a < total ? x.a + 1 : x.a - 1;
+      if (nx < 1 || nx === x.a) return null;
+      var nw = W(disp(x.s, nx));
+      if (nw.length < 3) return null;
+      hint = full.join(' ');
+      correct = nw.slice(0, 3).join(' ');
+      ask = x.a < total ? 'إيه أول كلمات الآية اللي بعدها؟' : 'إيه أول كلمات الآية اللي قبلها؟';
+    }
+
+    var off = full.length >= 6 ? cut : 0;
+    var opts = [correct], guard = 0;
+    while (opts.length < 4 && guard++ < 80) {
+      var a2 = 1 + Math.floor(Math.random() * total);
+      if (a2 === x.a) continue;
+      var w = W(disp(x.s, a2));
+      if (w.length < 4) continue;
+      var cand = w.slice(off, off + 3).join(' ');
+      if (cand && opts.indexOf(cand) < 0) opts.push(cand);
+    }
+    if (opts.length < 4) return null;
+    for (var i = opts.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), tmp = opts[i];
+      opts[i] = opts[j]; opts[j] = tmp;
+    }
+    return { hint: hint, correct: correct, opts: opts, ask: ask };
   }
 
   function runView() {
     if (!SESS || !SESS.length) return '<div class="empty">مفيش ورد مفتوح.<br><span>ارجع لصفحة الحفظ وابدأ ورد اليوم.</span></div>';
     var x = SESS[SESS_I];
     var words = disp(x.s, x.a).split(/\s+/).slice(0, 3).join(' ');
-    var html = '<div class="rbar"><a class="back" href="#/hifz">→</a>' +
-      '<div class="rtitle"><b>ورد اليوم</b><i>' + num(SESS_I + 1) + ' من ' + num(SESS.length) + '</i></div></div>' +
-      '<div class="runwrap"><div class="card2" id="rcard">' +
+    var head = '<div class="rbar"><a class="back" href="#/hifz">→</a>' +
+      '<div class="rtitle"><b>' + (st.quiz ? 'اختبار' : 'ورد اليوم') + '</b><i>' + num(SESS_I + 1) + ' من ' + num(SESS.length) + '</i></div></div>';
+
+    if (st.quiz) {
+      QUIZ = quizOf(x);
+      if (QUIZ) {
+        return head + '<div class="runwrap"><div class="card2">' +
+          '<div class="rc-meta">سورة ' + esc(SURAHS[x.s - 1].name) + ' · آية ' + num(x.a) + '</div>' +
+          '<div class="rc-hint">' + esc(QUIZ.hint) + ' …</div>' +
+          '<div class="q-ask">' + esc(QUIZ.ask) + '</div>' +
+          '<div class="q-opts" id="qOpts">' + QUIZ.opts.map(function (o, i) {
+            return '<button class="q-opt" data-i="' + i + '">' + esc(o) + '</button>';
+          }).join('') + '</div>' +
+          '<div class="q-res" id="qRes"></div>' +
+          '<div class="rc-full" id="rcFull" hidden>' + esc(disp(x.s, x.a)) + '</div>' +
+          '</div></div>';
+      }
+    }
+
+    return head + '<div class="runwrap"><div class="card2" id="rcard">' +
       '<div class="rc-meta">سورة ' + esc(SURAHS[x.s - 1].name) + ' · آية ' + num(x.a) + '</div>' +
       '<div class="rc-hint">' + esc(words) + ' …</div>' +
       '<div class="rc-full" id="rcFull" hidden>' + esc(disp(x.s, x.a)) + '</div>' +
@@ -783,10 +852,27 @@
       '<div class="rc-actions" id="rcActs">' +
       '<button class="bigbtn" id="rcShow">أظهر الآية</button>' +
       '</div></div>';
-    return html;
   }
 
   function bindRun() {
+    var opts = document.getElementById('qOpts');
+    if (opts) {
+      opts.addEventListener('click', function (e) {
+        var b = e.target.closest('.q-opt');
+        if (!b || opts.getAttribute('data-done')) return;
+        opts.setAttribute('data-done', '1');
+        var pick = b.textContent;
+        var ok = pick === QUIZ.correct;
+        Array.prototype.forEach.call(opts.querySelectorAll('.q-opt'), function (el) {
+          if (el.textContent === QUIZ.correct) el.classList.add('right');
+          else if (el === b) el.classList.add('wrong');
+        });
+        document.getElementById('rcFull').hidden = false;
+        document.getElementById('qRes').textContent = ok ? 'صح ✓' : 'الصح: ' + QUIZ.correct;
+        setTimeout(function () { grade(ok); }, ok ? 800 : 2200);
+      });
+      return;
+    }
     var show = document.getElementById('rcShow');
     if (show) show.addEventListener('click', function () {
       document.getElementById('rcFull').hidden = false;
@@ -817,6 +903,7 @@
   }
   function nextCard() {
     SESS_I++;
+    QUIZ = null;
     if (SESS_I >= SESS.length) {
       SESS = null;
       toast('خلصت ورد النهارده');
@@ -825,6 +912,77 @@
     }
     app.innerHTML = runView();
     bindRun();
+  }
+
+  // ---------- مقاصد السور ----------
+  function themeExtract(t) {
+    var name = '', goals = '';
+    var m = t.match(/من مقاصد السورة\s*\n+([\s\S]*?)(\n\s*\[التفسير\]|$)/);
+    if (m) goals = m[1].trim();
+    var n = t.match(/تسمية السورة\s*\n+([\s\S]*?)(\n\s*من مقاصد السورة|$)/);
+    if (n) name = n[1].trim();
+    return { name: name, goals: goals };
+  }
+
+  function themesView(q) {
+    q = q || '';
+    var html = '<div class="rbar"><a class="back" href="#/">→</a>' +
+      '<div class="rtitle"><b>مقاصد السور</b><i>من تفسير الميسر</i></div></div>' +
+      '<div class="searchbar"><input id="tq" type="search" placeholder="دوّر على سورة" value="' + esc(q) + '" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="mlist" id="tlist">';
+    var any = 0;
+    SURAHS.forEach(function (S) {
+      if (q && S.name.indexOf(q) < 0 && String(S.n).indexOf(q) < 0) return;
+      any++;
+      html += '<a class="mrow" href="#/themes/' + S.n + '">' +
+        '<span class="m-l"><b>' + num(S.n) + ' · ' + esc(S.name) + '</b><i>' + (S.type === 'Meccan' ? 'مكية' : 'مدنية') + '</i></span>' +
+        '<span class="m-t">تسمية السورة ومقاصدها</span></a>';
+    });
+    if (!any) html += '<div class="empty">مفيش سورة بالاسم ده.</div>';
+    html += '</div>';
+    return html;
+  }
+
+  function bindThemes() {
+    var inp = document.getElementById('tq');
+    if (inp) inp.addEventListener('input', function () {
+      app.innerHTML = themesView(inp.value.trim());
+      var i2 = document.getElementById('tq');
+      if (i2) { i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length); }
+      bindThemes();
+    });
+  }
+
+  function themeView(s) {
+    var html = '<div class="rbar"><a class="back" href="#/themes">→</a>' +
+      '<div class="rtitle"><b>سورة ' + esc(SURAHS[s - 1].name) + '</b><i>المقاصد والتسمية</i></div></div>' +
+      '<div class="setwrap"><section class="set"><div id="thBody" class="th-body">بيحمّل…</div>' +
+      '<a class="bigbtn" href="#/s/' + s + '" style="text-align:center;text-decoration:none">افتح السورة</a>' +
+      '</section></div>';
+    return html;
+  }
+
+  function bindTheme(s) {
+    var box = document.getElementById('thBody');
+    if (!box) return;
+    var key = 'theme:ar-tafsir-muyassar:' + s;
+    function paint(o) {
+      if (!o || (!o.name && !o.goals)) { box.textContent = 'المصدر مش متاح للسورة دي.'; return; }
+      box.innerHTML = (o.name ? '<h4>تسمية السورة</h4><p>' + esc(o.name) + '</p>' : '') +
+        (o.goals ? '<h4>من مقاصد السورة</h4><p>' + esc(o.goals) + '</p>' : '') +
+        '<div class="tf-src">المصدر: تفسير الميسر عبر spa5k/tafsir_api (رخصة MIT)</div>';
+    }
+    idbGet(key).then(function (hit) {
+      if (hit && (hit.name || hit.goals)) { paint(hit); return; }
+      fetch(tafsirUrl('ar-tafsir-muyassar', s, 1)).then(function (r) {
+        if (!r.ok) throw new Error('http');
+        return r.json();
+      }).then(function (j) {
+        var o = themeExtract(String((j && j.text) || ''));
+        idbPut(key, o);
+        paint(o);
+      }).catch(function () { box.textContent = 'تعذّر التحميل — محتاج إنترنت أول مرة.'; });
+    });
   }
 
   function notesView() {
@@ -913,6 +1071,20 @@
       app.innerHTML = runView();
       tabs.style.display = 'none';
       bindRun();
+      return;
+    }
+    if (h === '/themes') {
+      app.innerHTML = themesView('');
+      tabs.style.display = '';
+      setTab('hifz');
+      bindThemes();
+      return;
+    }
+    if ((m = h.match(/^\/themes\/(\d+)$/))) {
+      app.innerHTML = themeView(+m[1]);
+      tabs.style.display = '';
+      setTab('hifz');
+      bindTheme(+m[1]);
       return;
     }
     if (h === '/notes') {
@@ -1308,10 +1480,16 @@
         if (!confirm('تنزيل ' + cur.label + ' لسورة ' + name + ' كاملة للاستخدام دون إنترنت؟')) return;
         dl.disabled = true; dl.textContent = 'بيحمّل…';
         var url = cur.api === 'faw' ? trSurahUrl(cur.id, s) : tafsirSurahUrl(cur.id, s);
-        fetch(url).then(function (r) {
-          if (!r.ok) throw new Error('http');
-          return r.json();
-        }).then(function (j) {
+        var alt = cur.api === 'faw'
+          ? 'https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/' + cur.id + '/' + s + '.json'
+          : 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/' + cur.id + '/' + s + '.json';
+        function grab(u) {
+          return fetch(u).then(function (r) {
+            if (!r.ok) throw new Error('http');
+            return r.json();
+          });
+        }
+        grab(url).catch(function () { return grab(alt); }).then(function (j) {
           var map = {}, n = 0;
           if (cur.api === 'faw') {
             (j.chapter || []).forEach(function (x) { if (x && x.verse && x.text) { map[x.verse] = String(x.text); n++; } });
