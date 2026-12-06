@@ -366,3 +366,6 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .pinfo { flex:1; min-width:0; font-size:11.5px; color:var(--muted); text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .aya.playing, .num.playing { background:var(--mark); box-shadow:0 0 0 .12em var(--mark); border-radius:8px; }
 .page { padding-bottom:70px; }
+
+.pprog { position:absolute; left:0; right:0; top:0; height:3px; background:var(--line); cursor:pointer; }
+.pprog i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s linear; }
