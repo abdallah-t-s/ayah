@@ -188,6 +188,28 @@ await wait(1500);
 const asEmpty = await ev(`(document.querySelector('#aout .empty')||{}).textContent||''`);
 check('assistant-not-found', /مش لاقي/.test(asEmpty), asEmpty.slice(0, 30));
 
+// offline audio (settings)
+await ev(`location.hash='#/settings'`); await wait(1200);
+const dlStat = await ev(`(document.getElementById('dlStat')||{}).textContent||''`);
+const dlList0 = await ev(`(document.getElementById('dlList')||{}).textContent||''`);
+check('audio-section', /القارئ/.test(dlStat) && /مفيش تلاوة|آية/.test(dlList0), dlStat.slice(0, 40) + ' | ' + dlList0.slice(0, 20));
+check('audio-nothing-auto', !/آية/.test(dlList0), dlList0.slice(0, 30));
+await ev(`window.confirm = function(){ return true; }`);
+await ev(`(()=>{var s=document.getElementById('dlSura'); s.value='112'; return s.value;})()`);
+await ev(`document.getElementById('dlGo').click()`);
+let dlDone = '', dlOk = false;
+for (let i = 0; i < 45; i++) {
+  await wait(1000);
+  dlDone = await ev(`(document.getElementById('dlProg')||{}).textContent||''`);
+  if (/خلص:/.test(dlDone)) { dlOk = /خلص: السورة/.test(dlDone); break; }
+}
+check('audio-download-surah', dlOk, dlDone.slice(0, 60));
+const dlList1 = await ev(`(document.getElementById('dlList')||{}).textContent||''`);
+check('audio-list-saved', /الإخلاص/.test(dlList1) && /آية/.test(dlList1) && /م\.ب/.test(dlList1), dlList1.slice(0, 50));
+await ev(`document.querySelector('#dlList [data-del]').click()`); await wait(1500);
+const dlList2 = await ev(`(document.getElementById('dlList')||{}).textContent||''`);
+check('audio-delete-surah', /مفيش تلاوة/.test(dlList2), dlList2.slice(0, 40));
+
 // about
 await ev(`location.hash='#/about'`); await wait(900);
 check('about', await until(`!!document.querySelector('.about')`));
