@@ -336,15 +336,6 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .jumpcard { border-color: var(--accent); }
 
 .ah { font-size: 14px; color: var(--accent); margin: 18px 0 8px; }
-.phases { display: flex; flex-direction: column; gap: 8px; }
-.ph { background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 11px 13px; }
-.ph-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ph-h b { font-size: 14px; }
-.ph-d { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.7; }
-.tag { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); flex: none; }
-.tag.ok { color: #1c7a4a; border-color: #1c7a4a33; background: #1c7a4a14; }
-.tag.part { color: #8a6a2f; border-color: #8a6a2f33; background: #8a6a2f14; }
-.tag.no { color: var(--muted); }
 .daily { display:block; text-decoration:none; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:0 0 10px; }
 .d-k { font-size:11.5px; color:var(--accent); font-weight:700; margin-bottom:6px; }
 .d-t { font-family:var(--quran); font-size:19px; line-height:1.95; }
