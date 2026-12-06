@@ -444,3 +444,4 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .maphead span { font-size:12px; color:var(--muted); }
 .mapclear { margin-inline-start:auto; width:34px; height:34px; display:flex; align-items:center; justify-content:center;
   border-radius:999px; background:var(--surface); border:1px solid var(--line); color:var(--muted); text-decoration:none; }
+.tf-src a { color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; }
