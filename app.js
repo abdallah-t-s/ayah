@@ -421,6 +421,7 @@
     var html = '<div class="rbar"><a class="back" href="#/">→</a>' +
       '<div class="rtitle"><b>البحث</b><i>في ' + num(TOTAL) + ' آية</i></div></div>' +
       '<div class="searchbar"><input id="q" type="search" inputmode="search" placeholder="اكتب كلمة أو جزءًا من آية" value="' + esc(q || '') + '" autocomplete="off" spellcheck="false"><button id="qclear" class="qclear">✕</button></div>' +
+      '<a class="linkrow" href="#/topic">بحث موضوعي بجذور الكلمات ←</a>' +
       '<div id="results" class="results"></div>';
     return html;
   }
@@ -1004,6 +1005,117 @@
     return html;
   }
 
+
+  // ---------- البحث الموضوعي والمتشابهات (على الجهاز) ----------
+  function normAr(t) {
+    return t.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه');
+  }
+  function stemAr(w) {
+    w = normAr(w).replace(/^(وال|بال|كال|فال|لل|ال)/, '').replace(/^(و|ف|ب|ك|ل)/, '');
+    w = w.replace(/(هما|هم|هن|كما|كم|كن|نا|ها|ه|ي|ون|ين|ات|ان|ا)$/, '');
+    return w.length >= 2 ? w : '';
+  }
+  var IDX = null;
+  function buildIndex() {
+    if (IDX) return IDX;
+    var post = {}, df = {}, s, a, i;
+    for (s = 1; s <= 114; s++) {
+      var n = SURAHS[s - 1].count;
+      for (a = 1; a <= n; a++) {
+        var seen = {}, toks = normAr(disp(s, a)).split(/\s+/);
+        for (i = 0; i < toks.length; i++) {
+          var st = stemAr(toks[i]);
+          if (!st || seen[st]) continue;
+          seen[st] = 1;
+          (post[st] || (post[st] = [])).push(gi(s, a));
+          df[st] = (df[st] || 0) + 1;
+        }
+      }
+    }
+    IDX = { post: post, df: df };
+    return IDX;
+  }
+  function similarAyahs(s, a, limit) {
+    var ix = buildIndex(), target = {}, toks = normAr(disp(s, a)).split(/\s+/), i;
+    for (i = 0; i < toks.length; i++) {
+      var st = stemAr(toks[i]);
+      if (st) target[st] = 1;
+    }
+    var score = {};
+    Object.keys(target).forEach(function (t) {
+      if (ix.df[t] > 300) return;
+      (ix.post[t] || []).forEach(function (g) { score[g] = (score[g] || 0) + 1; });
+    });
+    var me = gi(s, a), arr = [];
+    Object.keys(score).forEach(function (g) {
+      if (+g === me) return;
+      arr.push([+g, score[g]]);
+    });
+    arr.sort(function (x, y) { return y[1] - x[1] || x[0] - y[0]; });
+    return arr.slice(0, limit || 8).filter(function (x) { return x[1] >= 2; }).map(function (x) {
+      var p = fromGi(x[0]);
+      return { s: p.s, a: p.a, score: x[1] };
+    });
+  }
+  function topicSearch(q) {
+    var ix = buildIndex(), st = stemAr(q), hits = [];
+    if (!st) return hits;
+    var list = ix.post[st] || [];
+    list.forEach(function (g) {
+      var p = fromGi(g);
+      hits.push({ s: p.s, a: p.a });
+    });
+    return hits;
+  }
+
+  function openSimilar(s, a) {
+    var list = similarAyahs(s, a, 10);
+    sheet.innerHTML = '<div class="sheet-in tall">' +
+      '<div class="sh-grab"></div>' +
+      '<div class="sh-h"><b>آيات متشابهة · سورة ' + esc(SURAHS[s - 1].name) + '</b><span>آية ' + num(a) + '</span></div>' +
+      (list.length
+        ? '<div class="sim-list">' + list.map(function (x) {
+          return '<a class="sim-row" href="#/s/' + x.s + '/' + x.a + '">' +
+            '<span class="sim-m">' + esc(SURAHS[x.s - 1].name) + ' · ' + num(x.a) + '</span>' +
+            '<span class="sim-t">' + esc(disp(x.s, x.a).slice(0, 90)) + '…</span></a>';
+        }).join('') + '</div>'
+        : '<div class="empty">مفيش آية تانية بتشترك معاها في كلمات مميزة كفاية.</div>') +
+      '<div class="tf-src">بحث على الجهاز بكلمات الآية نفسها (بدون سيرفر) — مش تفسير ولا حكم.</div>' +
+      '</div>';
+    sheet.classList.add('on');
+    Array.prototype.forEach.call(sheet.querySelectorAll('.sim-row'), function (el) {
+      el.addEventListener('click', function () { closeSheet(); });
+    });
+  }
+
+  function topicView(q) {
+    var html = '<div class="rbar"><a class="back" href="#/">→</a>' +
+      '<div class="rtitle"><b>بحث موضوعي</b><i>بجذور الكلمات، على الجهاز</i></div></div>' +
+      '<div class="searchbar"><input id="tpq" type="search" placeholder="اكتب كلمة: صبر، رحمة، جنة…" value="' + esc(q || '') + '" autocomplete="off" spellcheck="false"></div>' +
+      '<div id="tpRes" class="results"></div>';
+    return html;
+  }
+  function bindTopic(q) {
+    var inp = document.getElementById('tpq'), box = document.getElementById('tpRes');
+    function run(v) {
+      v = (v || '').trim();
+      if (!v) { box.innerHTML = '<div class="empty">اكتب كلمة عربية عشان تدوّر بجذرها.</div>'; return; }
+      var hits = topicSearch(v);
+      if (!hits.length) { box.innerHTML = '<div class="empty">مفيش نتائج للكلمة دي. جرّب كلمة تانية أو جذر أقصر.</div>'; return; }
+      box.innerHTML = '<div class="res-count">' + num(hits.length) + ' آية</div>' + hits.slice(0, 200).map(function (x) {
+        return '<a class="rrow" href="#/s/' + x.s + '/' + x.a + '">' +
+          '<div class="r-h"><b>سورة ' + esc(SURAHS[x.s - 1].name) + '</b><i>آية ' + num(x.a) + '</i></div>' +
+          '<div class="r-t">' + esc(disp(x.s, x.a).slice(0, 120)) + '…</div></a>';
+      }).join('');
+    }
+    if (inp) {
+      inp.addEventListener('input', function () { run(inp.value); });
+      run(q);
+      if (!q) inp.focus();
+    }
+  }
+
   // ---------- الرسم ----------
   var ctx = {};
 
@@ -1071,6 +1183,21 @@
       app.innerHTML = runView();
       tabs.style.display = 'none';
       bindRun();
+      return;
+    }
+    if (h === '/topic') {
+      app.innerHTML = topicView('');
+      tabs.style.display = '';
+      setTab('search');
+      bindTopic('');
+      return;
+    }
+    if (h.indexOf('/topic/') === 0) {
+      var tq = decodeURIComponent(h.slice(7));
+      app.innerHTML = topicView(tq);
+      tabs.style.display = '';
+      setTab('search');
+      bindTopic(tq);
       return;
     }
     if (h === '/themes') {
@@ -1574,6 +1701,7 @@
       '<button class="sb" data-act="copy">⧉ نسخ</button>' +
       '<button class="sb" data-act="tafsir">📖 تفسير</button>' +
       '<button class="sb" data-act="note">✎ ملاحظة</button>' +
+      '<button class="sb" data-act="sim">◈ متشابهات</button>' +
       '<button class="sb" data-act="page">▤ الصفحة</button>' +
       '</div></div>';
     sheet.classList.add('on');
@@ -1598,6 +1726,8 @@
           document.body.removeChild(ta);
         }
         closeSheet();
+      } else if (act === 'sim') {
+        openSimilar(s, a);
       } else if (act === 'note') {
         openNote(s, a);
       } else if (act === 'tafsir') {
