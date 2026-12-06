@@ -369,3 +369,8 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 
 .pprog { position:absolute; left:0; right:0; top:0; height:3px; background:var(--line); cursor:pointer; }
 .pprog i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s linear; }
+
+.sheet-in.tall { max-height:82vh; }
+.tf-opts { margin:8px 0; }
+.tf-body { font-family:var(--ui); font-size:15px; line-height:1.9; overflow:auto; max-height:56vh; padding:4px 2px 10px; }
+.tf-src { font-size:11px; color:var(--muted); border-top:1px solid var(--line); padding-top:8px; }
