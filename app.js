@@ -644,7 +644,7 @@
       '<select id="prec" aria-label="القارئ">' +
       RECITERS.map(function (r) { return '<option value="' + r[0] + '"' + (st.reciter === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') +
       '</select>' +
-      '<div class="pinfo" id="pinfo">الاستماع يحتاج إنترنت</div></div>';
+      '<div class="pinfo" id="pinfo">⤓ بيحمّل تلاوة السورة على الجهاز</div></div>';
     return { html: html, refs: refs, kind: kind, n: n, focusA: focusA };
   }
 
@@ -720,6 +720,15 @@
 
     html += '<section class="set"><h3>إحصائيات القراءة</h3><div class="szlbl">' + statsLine() + '</div></section>';
 
+    html += '<section class="set"><h3>التلاوات على الجهاز</h3>' +
+      '<div class="dlstat" id="dlStat">بيتحقق…</div>' +
+      '<div class="dlrow"><select id="dlSura" aria-label="السورة">' +
+      SURAHS.map(function (S) { return '<option value="' + S.n + '">' + num(S.n) + ' — ' + esc(S.name) + '</option>'; }).join('') +
+      '</select><button class="opt" id="dlGo">تحميل السورة</button></div>' +
+      '<div class="dlprog" id="dlProg"></div>' +
+      '<div class="dllist" id="dlList"></div>' +
+      '<div class="opts"><button class="opt" id="dlClear">مسح كل التلاوات</button></div>' +
+      '<div class="szlbl">مفيش صوت بيتحمّل لوحده: كل سورة بتتحمّل لما تضغط «تحميل السورة»، وبتشتغل بعد كده بدون إنترنت. سور المصحف كاملة حجمها كبير على الموبايل، فحمّل اللي بتسمعه.</div></section>';
     html += '<section class="set"><h3>النسخ الاحتياطي</h3>' +
       '<div class="opts"><button class="opt" id="bkExport">تصدير نسخة</button>' +
       '<button class="opt" id="bkImport">استيراد نسخة</button></div>' +
@@ -747,7 +756,7 @@
       '<h3 class="ah">الاستماع</h3>' +
       '<p>الصوت بيتحمّل وقت التشغيل من everyayah.com (أرشيف تلاوات منشور)، مفيش أي ملف صوت جوه التطبيق.</p>' +
       '<p class="src">everyayah.com<br><a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a></p>' +
-      '<p class="dim">التلاوات المتاحة: العفاسي، عبد الباسط (مرتل)، الحصري، المنشاوي. الاستماع يحتاج اتصال بالإنترنت، وباقي التطبيق يشتغل أوفلاين.</p>' +
+      '<p class="dim">التلاوات المتاحة: العفاسي، عبد الباسط (مرتل)، الحصري، المنشاوي. أي سورة تحمّلها من المشغل أو من «الإعدادات ← التلاوات على الجهاز» بتتحفظ على جهازك وبتشتغل بعد كده بدون إنترنت، ومفيش أي صوت بيتحمّل من غير ما تطلبه.</p>' +
       '<p class="dim">الخط: Noto Naskh Arabic (رخصة SIL Open Font License 1.1) — من Google Noto، مضمَّن داخل التطبيق ليعمل دون إنترنت.</p>' +
       '<h3 class="ah">التفسير</h3>' +
       '<p>نصوص التفسير بتتحمّل عند الطلب من مستودع مفتوح، وبتتحفظ على الجهاز بعد أول فتح للآية.</p>' +
@@ -1749,6 +1758,69 @@
       });
     }).catch(function () { return []; });
   }
+  function idbAll() {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res) {
+        var out = [];
+        var q = db.transaction('files', 'readonly').objectStore('files').openCursor();
+        q.onsuccess = function (e) {
+          var c = e.target.result;
+          if (!c) { res(out); return; }
+          out.push({ k: String(c.key), size: (c.value && c.value.size) || 0 });
+          c.continue();
+        };
+        q.onerror = function () { res(out); };
+      });
+    }).catch(function () { return []; });
+  }
+  function isAudioKey(k) {
+    var p = String(k).split(':');
+    if (p.length !== 3) return false;
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === p[0]) return true;
+    return false;
+  }
+  function recName() {
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === st.reciter) return RECITERS[i][1];
+    return st.reciter;
+  }
+  function mbTxt(b) { return (b / 1048576).toFixed(1) + ' م.ب'; }
+  function paintAudio() {
+    var statEl = document.getElementById('dlStat'), listEl = document.getElementById('dlList');
+    if (!statEl) return;
+    idbAll().then(function (rows) {
+      var per = {}, totalBytes = 0;
+      rows.forEach(function (r) {
+        if (!isAudioKey(r.k)) return;
+        var p = r.k.split(':');
+        if (p[0] !== st.reciter) return;
+        var s = +p[1];
+        per[s] = per[s] || { n: 0, size: 0 };
+        per[s].n++; per[s].size += r.size; totalBytes += r.size;
+      });
+      var list = Object.keys(per).map(Number).sort(function (a, b) { return a - b; });
+      var full = list.filter(function (s) { return per[s].n >= SURAHS[s - 1].count; });
+      statEl.textContent = 'القارئ: ' + recName() + ' · سور محفوظة: ' + num(full.length) +
+        ' · حجم التلاوات: ' + mbTxt(totalBytes);
+      if (!listEl) return;
+      if (!list.length) {
+        listEl.innerHTML = '<div class="dlempty">مفيش تلاوة محفوظة على الجهاز دلوقتي.</div>';
+      } else {
+        listEl.innerHTML = list.map(function (s) {
+          var done = per[s].n >= SURAHS[s - 1].count;
+          return '<div class="dlitem"><span class="dl-n"><b>' + esc(SURAHS[s - 1].name) + '</b>' +
+            '<i>' + num(per[s].n) + '/' + num(SURAHS[s - 1].count) + ' آية · ' + mbTxt(per[s].size) +
+            (done ? '' : ' · ناقصة') + '</i></span>' +
+            '<button class="opt" data-del="' + s + '">حذف</button></div>';
+        }).join('');
+      }
+      if (navigator.storage && navigator.storage.estimate) {
+        navigator.storage.estimate().then(function (e) {
+          if (!e || !e.usage) return;
+          statEl.textContent += ' · التطبيق مستخدم ' + mbTxt(e.usage) + ' من ' + mbTxt(e.quota);
+        }).catch(function () {});
+      }
+    });
+  }
   function keyFor(s, a) { return st.reciter + ':' + s + ':' + a; }
   function curSurah() {
     if (!P_REFS || !P_REFS.length) return null;
@@ -1769,8 +1841,40 @@
     });
   }
   var DL_RUN = false;
+  function dlSurah(s, onProg, onDone) {
+    if (DL_RUN) return false;
+    var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
+    idbKeys().then(function (keys) {
+      var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
+      var have = {};
+      mine.forEach(function (k) { have[k] = 1; });
+      var list = [], a;
+      for (a = 1; a <= total; a++) if (!have[keyFor(s, a)]) list.push(a);
+      if (!list.length) { if (onDone) onDone(0, 0, 0); return; }
+      DL_RUN = true;
+      var done = 0, bytes = 0, need = list.length, fails = 0;
+      (function next() {
+        if (!list.length) {
+          DL_RUN = false;
+          if (onDone) onDone(done, bytes, fails);
+          return;
+        }
+        var ay = list.shift();
+        fetch(audioUrl(s, ay)).then(function (r) {
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.blob();
+        }).then(function (b) {
+          bytes += b.size; done++;
+          return idbPut(keyFor(s, ay), b);
+        }).catch(function () { fails++; }).then(function () {
+          if (onProg) onProg(done, need, bytes, fails);
+          setTimeout(next, 60);
+        });
+      })();
+    });
+    return true;
+  }
   function downloadSurah() {
-    if (DL_RUN) return;
     var s = curSurah();
     if (!s) return;
     var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
@@ -1778,32 +1882,17 @@
       var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
       if (mine.length >= total) {
         if (!confirm('حذف تلاوة سورة ' + SURAHS[s - 1].name + ' من الجهاز؟')) return;
-        idbDel(mine).then(function () { setPInfo('اتحذفت تلاوة السورة'); updateDlBtn(); });
+        idbDel(mine).then(function () { setPInfo('اتحذفت تلاوة السورة'); updateDlBtn(); paintAudio(); });
         return;
       }
-      if (!confirm('تحميل تلاوة سورة ' + SURAHS[s - 1].name + ' (' + total + ' آية) للاستماع دون إنترنت؟')) return;
-      DL_RUN = true;
-      var have = {};
-      mine.forEach(function (k) { have[k] = 1; });
-      var list = [], a;
-      for (a = 1; a <= total; a++) if (!have[keyFor(s, a)]) list.push(a);
-      var done = 0, bytes = 0, need = list.length;
-      (function next() {
-        if (!list.length) {
-          DL_RUN = false;
-          setPInfo('خلص التحميل: ' + num(total) + ' آية · ' + (bytes / 1048576).toFixed(1) + ' م.ب');
-          updateDlBtn();
-          return;
-        }
-        var ay = list.shift();
-        fetch(audioUrl(s, ay)).then(function (r) { return r.blob(); }).then(function (b) {
-          bytes += b.size; done++;
-          return idbPut(keyFor(s, ay), b);
-        }).catch(function () {}).then(function () {
-          setPInfo('بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + (bytes / 1048576).toFixed(1) + ' م.ب');
-          setTimeout(next, 60);
-        });
-      })();
+      if (!confirm('تحميل تلاوة سورة ' + SURAHS[s - 1].name + ' (' + num(total) + ' آية) على الجهاز للاستماع دون إنترنت؟')) return;
+      setPInfo('بيبدأ التحميل…');
+      dlSurah(s, function (done, need, bytes, fails) {
+        setPInfo('بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + mbTxt(bytes) + (fails ? ' · فشل ' + num(fails) : ''));
+      }, function (done, bytes, fails) {
+        setPInfo('خلص التحميل: ' + num(done) + ' آية · ' + mbTxt(bytes) + (fails ? ' · ' + num(fails) + ' فشلت' : ''));
+        updateDlBtn(); paintAudio();
+      });
     });
   }
 
@@ -2308,6 +2397,53 @@
     if (bi && bf) {
       bi.onclick = function () { bf.click(); };
       bf.onchange = function () { if (bf.files && bf.files[0]) importBackup(bf.files[0]); };
+    }
+    var dlStat = document.getElementById('dlStat');
+    if (dlStat) {
+      paintAudio();
+      var dgo = document.getElementById('dlGo');
+      if (dgo) dgo.onclick = function () {
+        var s = +document.getElementById('dlSura').value;
+        var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
+        var prog = document.getElementById('dlProg');
+        idbKeys().then(function (keys) {
+          var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
+          if (mine.length >= total) { if (prog) prog.textContent = 'السورة محفوظة بالفعل على الجهاز.'; return; }
+          if (prog) prog.textContent = 'بيبدأ التحميل…';
+          dgo.disabled = true;
+          var started = dlSurah(s, function (done, need, bytes, fails) {
+            if (prog) prog.textContent = 'بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + mbTxt(bytes) + (fails ? ' · فشل ' + num(fails) : '');
+          }, function (done, bytes, fails) {
+            dgo.disabled = false;
+            if (prog) prog.textContent = fails
+              ? 'خلص: ' + num(done) + ' آية · ' + mbTxt(bytes) + ' · ' + num(fails) + ' فشلت — اتأكد من الاتصال وأعد المحاولة'
+              : 'خلص: السورة اتحفظت على الجهاز · ' + mbTxt(bytes);
+            paintAudio();
+          });
+          if (!started) { dgo.disabled = false; if (prog) prog.textContent = 'فيه تحميل شغال بالفعل، استنى يخلص.'; }
+        });
+      };
+      var dlist = document.getElementById('dlList');
+      if (dlist) dlist.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-del]');
+        if (!b) return;
+        var s = +b.getAttribute('data-del');
+        if (!confirm('حذف تلاوة سورة ' + SURAHS[s - 1].name + ' من الجهاز؟')) return;
+        idbAll().then(function (rows) {
+          var pre = st.reciter + ':' + s + ':';
+          var keys = rows.filter(function (r) { return r.k.indexOf(pre) === 0; }).map(function (r) { return r.k; });
+          idbDel(keys).then(function () { paintAudio(); toast('اتحذفت تلاوة السورة'); });
+        });
+      });
+      var dclr = document.getElementById('dlClear');
+      if (dclr) dclr.onclick = function () {
+        idbAll().then(function (rows) {
+          var keys = rows.filter(function (r) { return isAudioKey(r.k); }).map(function (r) { return r.k; });
+          if (!keys.length) { toast('مفيش تلاوات محفوظة'); return; }
+          if (!confirm('مسح ' + num(keys.length) + ' ملف صوت من الجهاز؟')) return;
+          idbDel(keys).then(function () { paintAudio(); updateDlBtn(); toast('اتمسحت التلاوات'); });
+        });
+      };
     }
     var minus = document.getElementById('minus'), plus = document.getElementById('plus');
     function applySize() {
