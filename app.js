@@ -259,6 +259,51 @@
     return html;
   }
 
+  // ---------- عرض الصفحة المصحفية بسطورها ----------
+  function mushafPage(p) {
+    var lay = (window.QURAN_LAYOUT || {})[p];
+    if (!lay || !lay.length) return null;
+    var refs = refsPage(p);
+    var words = [], starts = [];
+    for (var i = 0; i < refs.length; i++) {
+      var r = refs[i], ws = disp(r.s, r.a).split(' ');
+      if (r.a === 1) starts.push(r.s);
+      for (var j = 0; j < ws.length; j++) words.push({ s: r.s, a: r.a, w: ws[j], last: j === ws.length - 1 });
+    }
+    var sum = 0, maxLine = 0;
+    for (var k = 0; k < lay.length; k++) { sum += lay[k][1]; if (lay[k][0] > maxLine) maxLine = lay[k][0]; }
+    if (sum !== words.length) return null;
+    var byLine = {};
+    for (var z = 0; z < lay.length; z++) byLine[lay[z][0]] = lay[z][1];
+    var wi = 0, si = 0, inGap = false;
+    var html = '<div class="mushaf">';
+    if (refs[0].a === 1 && byLine[1] != null) {
+      var s0 = starts[si++];
+      html += headLine(s0);
+    }
+    for (var ln = 1; ln <= maxLine; ln++) {
+      if (byLine[ln] != null) {
+        inGap = false;
+        var n = byLine[ln], parts = [];
+        for (var t = 0; t < n; t++) {
+          var wd = words[wi++];
+          parts.push('<span class="mw">' + esc(wd.w) + (wd.last ? '<span class="num" id="a' + wd.s + '_' + wd.a + '">' + num(wd.a) + '</span>' : '') + '</span>');
+        }
+        html += '<div class="ml' + (ln === maxLine ? ' last' : '') + '">' + parts.join(' ') + '</div>';
+      } else if (!inGap) {
+        inGap = true;
+        html += starts.length > si ? headLine(starts[si++]) : '<div class="ml empty"></div>';
+      } else {
+        html += '<div class="ml empty"></div>';
+      }
+    }
+    return html + '</div>';
+  }
+  function headLine(s) {
+    return '<div class="ml hdr"><span class="shname">سورة ' + esc(SURAHS[s - 1].name) + '</span>' +
+      (s !== 1 && s !== 9 ? '<span class="sbism">' + esc(BASM) + '</span>' : '') + '</div>';
+  }
+
   function readerView(kind, n, focusA) {
     var refs, title, sub, back;
     if (kind === 's') {
@@ -295,7 +340,9 @@
         html += '<div class="runhead"><span>سورة ' + esc(SURAHS[f.s - 1].name) + '</span>' +
           '<span>الجزء ' + num(juzOf(f.s, f.a)) + '</span></div>';
       }
-      html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: true }) + '</div>';
+      var mp = (kind === 'p') ? mushafPage(n) : null;
+      if (mp) html += mp;
+      else html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: true }) + '</div>';
     }
     html += '</article>';
     return { html: html, refs: refs, kind: kind, n: n, focusA: focusA };
@@ -588,11 +635,28 @@
     });
   }
 
+  function fitMushaf() {
+    var box = document.querySelector('.mushaf');
+    if (!box) return;
+    var lines = box.querySelectorAll('.ml');
+    if (!lines.length) return;
+    var w = box.clientWidth;
+    var size = 36;
+    for (var guard = 0; guard < 70; guard++) {
+      for (var i = 0; i < lines.length; i++) lines[i].style.fontSize = size + 'px';
+      var over = false;
+      for (var k = 0; k < lines.length; k++) { if (lines[k].scrollWidth > w + 1) { over = true; break; } }
+      if (!over || size <= 13) break;
+      size -= 0.5;
+    }
+  }
+
   function openReader(kind, n, focusA) {
     var v = readerView(kind, n, focusA);
     app.innerHTML = v.html;
     tabs.style.display = 'none';
     ctx = { kind: kind, n: n };
+    if (kind === 'p') { fitMushaf(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMushaf); }
 
     if (focusA) {
       var flashT = null;
