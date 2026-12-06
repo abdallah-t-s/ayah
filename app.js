@@ -116,32 +116,37 @@
     ['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي']
   ];
   var SOURCES = [
-    { id: 'ar-tafsir-muyassar', label: 'الميسر', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-al-mukhtasar', label: 'المختصر', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-as-saadi', label: 'السعدي', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-al-jalalayn', label: 'الجلالين', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-ibn-kathir', label: 'ابن كثير', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-al-tabari', label: 'الطبري', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafseer-al-qurtubi', label: 'القرطبي', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-al-baghawi', label: 'البغوي', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-al-wasit', label: 'الوسيط', api: 'spa', grp: 'tf' },
-    { id: 'tafsir-al-baydawi', label: 'البيضاوي', api: 'spa', grp: 'tf', raw: true },
-    { id: 'tafsir-al-nasafi', label: 'النسفي', api: 'spa', grp: 'tf' },
-    { id: 'ar-tafsir-al-tha-alibi', label: 'الثعالبي', api: 'spa', grp: 'tf' },
-    { id: 'al-bahr-al-muhit', label: 'البحر المحيط', api: 'spa', grp: 'tf', raw: true },
-    { id: 'al-muharrar-al-wajiz-ibn-atiyyah', label: 'المحرر الوجيز', api: 'spa', grp: 'tf' },
-    { id: 'fath-al-qadir-al-shawkani', label: 'فتح القدير', api: 'spa', grp: 'tf' },
-    { id: 'al-durr-al-manthur', label: 'الدر المنثور', api: 'spa', grp: 'tf' },
-    { id: 'tafsir-al-alusi', label: 'الآلوسي', api: 'spa', grp: 'tf' },
-    { id: 'al-kashshaf-al-zamakhshari', label: 'الكشاف', api: 'spa', grp: 'tf', raw: true },
-    { id: 'tafsir-ibn-al-jawzi', label: 'ابن الجوزي', api: 'spa', grp: 'tf' },
-    { id: 'tafsir-ibn-uthaymeen', label: 'ابن عثيمين', api: 'spa', grp: 'tf' },
-    { id: 'al-muyassar-fi-al-gharib', label: 'غريب الكلمات', api: 'spa', grp: 'wf' },
-    { id: 'eng-abdelhaleem', label: 'عبد الحليم', api: 'faw', grp: 'tr' },
-    { id: 'eng-abdullahyusufal', label: 'يوسف علي', api: 'faw', grp: 'tr' },
-    { id: 'eng-mustafakhattaba', label: 'مصطفى خاطر (Clear Quran)', api: 'faw', grp: 'tr' },
-    { id: 'eng-mohammedmarmadu', label: 'بكتل (Pickthall)', api: 'faw', grp: 'tr' },
-    { id: 'eng-muhammadasad', label: 'محمد أسد', api: 'faw', grp: 'tr' }
+    { id: 'ar-tafsir-muyassar', label: 'الميسر', bk: 'التفسير الميسر', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-mukhtasar', label: 'المختصر', bk: 'المختصر في التفسير', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-as-saadi', label: 'السعدي', bk: 'تيسير الكريم الرحمن', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-jalalayn', label: 'الجلالين', bk: 'تفسير الجلالين', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-ibn-kathir', label: 'ابن كثير', bk: 'تفسير القرآن العظيم', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-tabari', label: 'الطبري', bk: 'جامع البيان', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafseer-al-qurtubi', label: 'القرطبي', bk: 'الجامع لأحكام القرآن', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-baghawi', label: 'البغوي', bk: 'معالم التنزيل', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-al-baydawi', label: 'البيضاوي', bk: 'أنوار التنزيل وأسرار التأويل', api: 'spa', grp: 'tf', raw: true },
+    { id: 'tafsir-al-nasafi', label: 'النسفي', bk: 'مدارك التنزيل', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-tha-alibi', label: 'الثعالبي', bk: 'الجواهر الحسان', api: 'spa', grp: 'tf' },
+    { id: 'al-bahr-al-muhit', label: 'أبو حيان', bk: 'البحر المحيط', api: 'spa', grp: 'tf', raw: true },
+    { id: 'al-muharrar-al-wajiz-ibn-atiyyah', label: 'ابن عطية', bk: 'المحرر الوجيز', api: 'spa', grp: 'tf' },
+    { id: 'fath-al-qadir-al-shawkani', label: 'الشوكاني', bk: 'فتح القدير', api: 'spa', grp: 'tf' },
+    { id: 'al-durr-al-manthur', label: 'السيوطي', bk: 'الدر المنثور', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-al-alusi', label: 'الآلوسي', bk: 'روح المعاني', api: 'spa', grp: 'tf' },
+    { id: 'al-kashshaf-al-zamakhshari', label: 'الزمخشري', bk: 'الكشاف', api: 'spa', grp: 'tf', raw: true },
+    { id: 'tafsir-ibn-al-jawzi', label: 'ابن الجوزي', bk: 'زاد المسير', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-ibn-uthaymeen', label: 'ابن عثيمين', bk: 'تفسير ابن عثيمين', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-al-mawardi', label: 'الماوردي', bk: 'النكت والعيون', api: 'spa', grp: 'tf' },
+    { id: 'al-lubab-fi-ulum-al-kitab', label: 'ابن عادل', bk: 'اللباب في علوم الكتاب', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafseer-tahrir-al-tanwir', label: 'ابن عاشور', bk: 'التحرير والتنوير', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-ibn-al-qayyim', label: 'ابن القيم', bk: 'تفسير ابن القيم', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-al-samarqandi', label: 'السمرقندي', bk: 'بحر العلوم', api: 'spa', grp: 'tf' },
+    { id: 'abu-bakr-jabir-al-jazairi', label: 'الجزائري', bk: 'أيسر التفاسير', api: 'spa', grp: 'tf' },
+    { id: 'al-muyassar-fi-al-gharib', label: 'غريب الكلمات', bk: 'الميسر في غريب القرآن', api: 'spa', grp: 'wf' },
+    { id: 'eng-abdelhaleem', label: 'عبد الحليم', bk: 'The Qur\'an: A New Translation', api: 'faw', grp: 'tr' },
+    { id: 'eng-abdullahyusufal', label: 'يوسف علي', bk: 'The Holy Qur\'an: Translation', api: 'faw', grp: 'tr' },
+    { id: 'eng-mustafakhattaba', label: 'مصطفى خاطر', bk: 'The Clear Quran', api: 'faw', grp: 'tr' },
+    { id: 'eng-mohammedmarmadu', label: 'بكتل', bk: 'The Meaning of the Glorious Koran', api: 'faw', grp: 'tr' },
+    { id: 'eng-muhammadasad', label: 'محمد أسد', bk: 'The Message of the Qur\'an', api: 'faw', grp: 'tr' }
   ];
   function srcOf(id) {
     for (var i = 0; i < SOURCES.length; i++) if (SOURCES[i].id === id) return SOURCES[i];
@@ -2426,7 +2431,7 @@
         out += '<div class="tf-gname">' + g[1] + ' (' + num(list.length) + ')</div>';
         list.forEach(function (t) {
           out += '<button class="tf-row' + (t.id === ed ? ' on' : '') + '" data-ed="' + t.id + '">' +
-            '<b>' + esc(t.label) + '</b>' + (t.api === 'faw' ? '<i>ملك عام</i>' : '') + '</button>';
+            '<span class="tf-rn"><b>' + esc(t.label) + '</b><i>' + esc(t.bk || '') + '</i></span></button>';
         });
       });
       return out;
@@ -2449,7 +2454,7 @@
       '<div class="tf-src">' + (cur.grp === 'tr'
         ? 'المصدر: fawazahmed0/quran-api (Unlicense · ملك عام) عبر jsDelivr'
         : 'المصدر: spa5k/tafsir_api (رخصة MIT) عبر ' + (cur.raw ? 'GitHub مباشرة' : 'jsDelivr')) +
-      ' · أول فتحة تحتاج إنترنت وبعدها محفوظ على الجهاز</div>' +
+      ' · الكتاب والمؤلف من فهرس المصدر · أول فتحة تحتاج إنترنت وبعدها محفوظ على الجهاز</div>' +
       '</div>';
     sheet.classList.add('on');
     body = document.getElementById('tfBody');
@@ -2541,7 +2546,7 @@
         }
         return grabA(url).catch(function () { return grabA(altA); }).then(function (j) {
           var txt = (j && j.text) ? String(j.text) : '';
-          if (!txt) return 'لا يوجد نص لهذه الآية في هذا المصدر.';
+          if (!txt) return 'غير متوفر في هذا التفسير لهذه الآية.';
           idbPut(tfKey(ed, s, a), { text: txt });
           return txt;
         });
