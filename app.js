@@ -722,13 +722,15 @@
 
     html += '<section class="set"><h3>التلاوات على الجهاز</h3>' +
       '<div class="dlstat" id="dlStat">بيتحقق…</div>' +
-      '<div class="dlrow"><select id="dlSura" aria-label="السورة">' +
+      '<div class="dlrow"><select id="dlRec" aria-label="قارئ التلاوات المحفوظة">' +
+      RECITERS.map(function (r) { return '<option value="' + r[0] + '"' + (st.reciter === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') +
+      '</select></div><div class="dlrow"><select id="dlSura" aria-label="السورة">' +
       SURAHS.map(function (S) { return '<option value="' + S.n + '">' + num(S.n) + ' — ' + esc(S.name) + '</option>'; }).join('') +
       '</select><button class="opt" id="dlGo">تحميل السورة</button></div>' +
       '<div class="dlprog" id="dlProg"></div>' +
       '<div class="dllist" id="dlList"></div>' +
       '<div class="opts"><button class="opt" id="dlClear">مسح كل التلاوات</button></div>' +
-      '<div class="szlbl">مفيش صوت بيتحمّل لوحده: كل سورة بتتحمّل لما تضغط «تحميل السورة»، وبتشتغل بعد كده بدون إنترنت. سور المصحف كاملة حجمها كبير على الموبايل، فحمّل اللي بتسمعه.</div></section>';
+      '<div class="szlbl">مفيش صوت بيتحمّل لوحده: كل سورة بتتحمّل لما تضغط «تحميل السورة»، وبتشتغل بعد كده بدون إنترنت. سور المصحف كاملة حجمها كبير على الموبايل، فحمّل اللي بتسمعه. سيب الصفحة مفتوحة لحد اكتمال التحميل. لو التحميل وقف أعد المحاولة، هيكمّل الناقص. مسح بيانات المتصفح يمسح التلاوات، والمتصفح ممكن يفرّغها لو مساحة الجهاز قليلة.</div></section>';
     html += '<section class="set"><h3>النسخ الاحتياطي</h3>' +
       '<div class="opts"><button class="opt" id="bkExport">تصدير نسخة</button>' +
       '<button class="opt" id="bkImport">استيراد نسخة</button></div>' +
@@ -1732,9 +1734,10 @@
   function idbPut(k, blob) {
     return idbOpen().then(function (db) {
       return new Promise(function (res) {
-        var q = db.transaction('files', 'readwrite').objectStore('files').put(blob, k);
-        q.onsuccess = function () { res(true); };
-        q.onerror = function () { res(false); };
+        var tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put(blob, k);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = tx.onabort = function () { res(false); };
       });
     }).catch(function () { return false; });
   }
@@ -1843,40 +1846,50 @@
   var DL_RUN = false;
   function dlSurah(s, onProg, onDone) {
     if (DL_RUN) return false;
-    var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
+    DL_RUN = true;
+    var rec = st.reciter, total = SURAHS[s - 1].count, pre = rec + ':' + s + ':';
+    var done = 0, bytes = 0, fails = 0;
     idbKeys().then(function (keys) {
-      var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
-      var have = {};
-      mine.forEach(function (k) { have[k] = 1; });
-      var list = [], a;
-      for (a = 1; a <= total; a++) if (!have[keyFor(s, a)]) list.push(a);
-      if (!list.length) { if (onDone) onDone(0, 0, 0); return; }
-      DL_RUN = true;
-      var done = 0, bytes = 0, need = list.length, fails = 0;
-      (function next() {
-        if (!list.length) {
-          DL_RUN = false;
-          if (onDone) onDone(done, bytes, fails);
-          return;
-        }
+      var list = [];
+      for (var a = 1; a <= total; a++) if (keys.indexOf(pre + a) < 0) list.push(a);
+      var need = list.length;
+      function finish() {
+        DL_RUN = false;
+        if (onDone) onDone(done, bytes, fails);
+      }
+      function next() {
+        if (!list.length) { finish(); return; }
         var ay = list.shift();
-        fetch(audioUrl(s, ay)).then(function (r) {
-          if (!r.ok) throw new Error('http ' + r.status);
-          return r.blob();
-        }).then(function (b) {
-          bytes += b.size; done++;
-          return idbPut(keyFor(s, ay), b);
-        }).catch(function () { fails++; }).then(function () {
-          if (onProg) onProg(done, need, bytes, fails);
-          setTimeout(next, 60);
-        });
-      })();
+        var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+        fetch('https://everyayah.com/data/' + rec + '/' + pad3(s) + pad3(ay) + '.mp3', ctrl ? { signal: ctrl.signal } : {})
+          .then(function (r) {
+            if (!r.ok || !/audio|octet-stream/.test(r.headers.get('content-type') || '')) throw new Error('audio');
+            return r.blob();
+          }).then(function (b) {
+            if (!b.size) throw new Error('empty');
+            return idbPut(pre + ay, b).then(function (ok) {
+              if (!ok) { fails += list.length + 1; list = []; return; }
+              bytes += b.size; done++;
+            });
+          }).catch(function () { fails++; })
+          .then(function () {
+            if (timer) clearTimeout(timer);
+            if (onProg) onProg(done, need, bytes, fails);
+            setTimeout(next, 60);
+          });
+      }
+      next();
+    }).catch(function () {
+      DL_RUN = false;
+      if (onDone) onDone(done, bytes, fails + total);
     });
     return true;
   }
   function downloadSurah() {
     var s = curSurah();
     if (!s) return;
+    if (DL_RUN) { toast('استنى التحميل الحالي يخلص'); return; }
     var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
     idbKeys().then(function (keys) {
       var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
@@ -1913,7 +1926,7 @@
     return a;
   }
   function preload(i) {
-    if (!P_REFS || i >= P_REFS.length) { CACHE = null; return; }
+    if (navigator.onLine === false || !P_REFS || i >= P_REFS.length) { CACHE = null; return; }
     try {
       CACHE = mkAudio();
       CACHE.src = audioUrl(P_REFS[i].s, P_REFS[i].a);
@@ -1931,6 +1944,7 @@
     if (prec) prec.onchange = function () {
       st.reciter = prec.value; set('reciter', st.reciter);
       CACHE = null;
+      updateDlBtn();
       if (!AU.paused) playAt(P_IDX); else setPInfo('القارئ: ' + prec.options[prec.selectedIndex].textContent);
     };
     var pp = document.getElementById('pplay');
@@ -1963,12 +1977,12 @@
       AU.currentTime = Math.max(0, Math.min(AU.duration, ratio * AU.duration));
     };
     setPlayIcon(false);
-    setPInfo('الاستماع يحتاج إنترنت');
+    setPInfo('⤓ بيحمّل السورة على الجهاز للاستماع بدون إنترنت');
     updateDlBtn();
   }
   function setPlayIcon(on) {
     var b = document.getElementById('pplay');
-    if (b) b.textContent = on ? '❚❚' : '▶';
+    if (b) { b.textContent = on ? '❚❚' : '▶'; b.setAttribute('aria-label', on ? 'إيقاف مؤقت' : 'تشغيل'); }
   }
   function setPInfo(t) {
     var el = document.getElementById('pinfo');
@@ -2401,8 +2415,12 @@
     var dlStat = document.getElementById('dlStat');
     if (dlStat) {
       paintAudio();
+      document.getElementById('dlRec').onchange = function () {
+        st.reciter = this.value; set('reciter', st.reciter); paintAudio();
+      };
       var dgo = document.getElementById('dlGo');
       if (dgo) dgo.onclick = function () {
+        if (DL_RUN) { toast('استنى التحميل الحالي يخلص'); return; }
         var s = +document.getElementById('dlSura').value;
         var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
         var prog = document.getElementById('dlProg');
@@ -2416,7 +2434,7 @@
           }, function (done, bytes, fails) {
             dgo.disabled = false;
             if (prog) prog.textContent = fails
-              ? 'خلص: ' + num(done) + ' آية · ' + mbTxt(bytes) + ' · ' + num(fails) + ' فشلت — اتأكد من الاتصال وأعد المحاولة'
+              ? 'خلص: ' + num(done) + ' آية · ' + mbTxt(bytes) + ' · ' + num(fails) + ' فشلت — راجع الاتصال والمساحة المتاحة وأعد المحاولة'
               : 'خلص: السورة اتحفظت على الجهاز · ' + mbTxt(bytes);
             paintAudio();
           });
@@ -2427,6 +2445,7 @@
       if (dlist) dlist.addEventListener('click', function (e) {
         var b = e.target.closest('[data-del]');
         if (!b) return;
+        if (DL_RUN) { toast('استنى التحميل الحالي يخلص'); return; }
         var s = +b.getAttribute('data-del');
         if (!confirm('حذف تلاوة سورة ' + SURAHS[s - 1].name + ' من الجهاز؟')) return;
         idbAll().then(function (rows) {
@@ -2437,6 +2456,7 @@
       });
       var dclr = document.getElementById('dlClear');
       if (dclr) dclr.onclick = function () {
+        if (DL_RUN) { toast('استنى التحميل الحالي يخلص'); return; }
         idbAll().then(function (rows) {
           var keys = rows.filter(function (r) { return isAudioKey(r.k); }).map(function (r) { return r.k; });
           if (!keys.length) { toast('مفيش تلاوات محفوظة'); return; }
