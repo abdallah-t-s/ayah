@@ -951,6 +951,7 @@
     });
     if (!any) html += '<div class="empty">مفيش سورة بالاسم ده.</div>';
     html += '</div>';
+    html += '<div class="setwrap"><section class="set"><a class="bigbtn" href="#/themes-map" style="text-align:center;text-decoration:none">خريطة الموضوعات</a></section></div>';
     return html;
   }
 
@@ -961,6 +962,86 @@
       var i2 = document.getElementById('tq');
       if (i2) { i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length); }
       bindThemes();
+    });
+  }
+
+  var _tmap = null;
+  function topicMap() {
+    if (_tmap) return _tmap;
+    var G = window.SURA_GOALS || {};
+    var STOP = {};
+    ('من في على إلى عن أن إن ما لا هو هي هم هذا هذه ذلك تلك التي الذي الذين كان كانت قد ثم أو و بل لكن بين كل بعض غير حيث كما عند لدى منذ حتى أي آية آيات سورة السورة الله شيء عليهم فيه فيها به بها له لها منه منها عليه عليها إليه إليها مع بعد قبل كذلك أيضا تعالي سبحانه عز وجل نبي رسول جملة حديث أمر حال أهل جميع بسبب ذكر تعالى قومه أعمالهم الأرض إشارة تنويه إبطال تسلية تثبيت تأكيد إثبات بيان تفصيل إجمال تعداد سياق ختام مطلع افتتاح تعقيب استطراد مقابلهم ضرب عباد تقرير ضمنه').split(' ').forEach(function (w) { STOP[normAr(w)] = 1; });
+    var groups = {};
+    for (var s = 1; s <= 114; s++) {
+      var toks = String((G[s] && G[s].g) || '').replace(/[^\u0621-\u064A\u0660-\u0669\s]/g, ' ').split(/\s+/);
+      var seen = {};
+      for (var i = 0; i < toks.length; i++) {
+        var surf = toks[i];
+        var st = stemAr(surf);
+        var base = normAr(surf).replace(/^[وفبكل]/, '').replace(/^ال/, '');
+        if (!st || st.length < 3 || STOP[base] || STOP[st] || seen[st]) continue;
+        seen[st] = 1;
+        var grp = groups[st] || (groups[st] = { forms: {}, surahs: [] });
+        grp.forms[surf] = (grp.forms[surf] || 0) + 1;
+        grp.surahs.push(s);
+      }
+    }
+    var list = Object.keys(groups).map(function (k) {
+      var grp = groups[k];
+      var forms = Object.keys(grp.forms);
+      var plain = forms.filter(function (f) { return !/^[وفبكل]/.test(f); });
+      var pool = plain.length ? plain : forms;
+      var best = pool.sort(function (a, b) { return grp.forms[b] - grp.forms[a] || a.length - b.length; })[0] || k;
+      best = best.replace(/^[وفبكل]/, '');
+      return { key: k, label: best, surahs: grp.surahs };
+    }).filter(function (x) { return x.surahs.length >= 4 && x.surahs.length <= 40; });
+    list.sort(function (a, b) { return b.surahs.length - a.surahs.length || a.label.localeCompare(b.label, 'ar'); });
+    _tmap = list;
+    return list;
+  }
+
+  function topicMapView(q, sel) {
+    var all = topicMap();
+    var html = '<div class="rbar"><a class="back" href="#/themes">→</a>' +
+      '<div class="rtitle"><b>خريطة الموضوعات</b><i>من مقاصد ' + num(114) + ' سورة</i></div></div>' +
+      '<div class="searchbar"><input id="mq" type="search" placeholder="دوّر على موضوع: صبر، جنة، نار…" value="' + esc(q || '') + '" autocomplete="off" spellcheck="false"></div>';
+    if (sel) {
+      var t = null;
+      for (var i = 0; i < all.length; i++) if (all[i].key === sel) { t = all[i]; break; }
+      html += '<div class="maphead"><b>' + esc(t ? t.label : sel) + '</b><span>' + num(t ? t.surahs.length : 0) + ' سورة</span>' +
+        '<a class="mapclear" href="#/themes-map" aria-label="إلغاء الموضوع">✕</a></div><div class="mlist">';
+      if (t) t.surahs.forEach(function (s) {
+        var g = String(((window.SURA_GOALS || {})[s] || {}).g || '');
+        html += '<a class="mrow" href="#/themes/' + s + '">' +
+          '<span class="m-l"><b>' + num(s) + ' · ' + esc(SURAHS[s - 1].name) + '</b><i>' + (SURAHS[s - 1].type === 'Meccan' ? 'مكية' : 'مدنية') + '</i></span>' +
+          '<span class="m-t">' + esc(g.slice(0, 150)) + (g.length > 150 ? '…' : '') + '</span></a>';
+      });
+      html += '</div>';
+    } else {
+      var shown = 0;
+      html += '<div class="tmap">';
+      var cap = q ? 1000 : 140;
+      all.forEach(function (t) {
+        if (q && t.label.indexOf(q) < 0) return;
+        if (shown >= cap) return;
+        shown++;
+        html += '<a class="tchip" href="#/themes-map/' + encodeURIComponent(t.key) + '">' + esc(t.label) + ' <i>' + num(t.surahs.length) + '</i></a>';
+      });
+      html += '</div>';
+      if (!shown) html += '<div class="empty">مفيش موضوع بالاسم ده.</div>';
+      else html += '<div class="tf-src">' + num(Math.min(140, all.length)) + ' موضوعًا من أصل ' + num(all.length) + '، مستخرجة من نص «من مقاصد السورة» في تفسير الميسر بدون أي إضافة. استخدم البحث للباقي.</div>';
+    }
+    return html;
+  }
+
+  function bindTopicMap() {
+    var inp = document.getElementById('mq');
+    if (inp) inp.addEventListener('input', function () {
+      var v = inp.value.trim();
+      app.innerHTML = topicMapView(v, '');
+      var i2 = document.getElementById('mq');
+      if (i2) { i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length); }
+      bindTopicMap();
     });
   }
 
@@ -983,6 +1064,8 @@
         (o.goals ? '<h4>من مقاصد السورة</h4><p>' + esc(o.goals) + '</p>' : '') +
         '<div class="tf-src">المصدر: تفسير الميسر عبر spa5k/tafsir_api (رخصة MIT)</div>';
     }
+    var local = (window.SURA_GOALS || {})[s];
+    if (local && (local.n || local.g)) { paint({ name: local.n, goals: local.g }); return; }
     idbGet(key).then(function (hit) {
       if (hit && (hit.name || hit.goals)) { paint(hit); return; }
       fetch(tafsirUrl('ar-tafsir-muyassar', s, 1)).then(function (r) {
@@ -1208,6 +1291,20 @@
       tabs.style.display = '';
       setTab('search');
       bindTopic(tq);
+      return;
+    }
+    if (h === '/themes-map') {
+      app.innerHTML = topicMapView('', '');
+      tabs.style.display = '';
+      setTab('hifz');
+      bindTopicMap();
+      return;
+    }
+    if ((m = h.match(/^\/themes-map\/(.+)$/))) {
+      app.innerHTML = topicMapView('', decodeURIComponent(m[1]));
+      tabs.style.display = '';
+      setTab('hifz');
+      bindTopicMap();
       return;
     }
     if (h === '/themes') {
