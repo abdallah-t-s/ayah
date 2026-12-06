@@ -1354,14 +1354,24 @@
     var lines = box.querySelectorAll('.ml');
     if (!lines.length) return;
     var w = box.clientWidth;
-    var size = 36;
-    for (var guard = 0; guard < 70; guard++) {
-      for (var i = 0; i < lines.length; i++) lines[i].style.fontSize = size + 'px';
-      var over = false;
-      for (var k = 0; k < lines.length; k++) { if (lines[k].scrollWidth > w + 1) { over = true; break; } }
-      if (!over || size <= 13) break;
-      size -= 0.5;
+    if (!w) return;
+    var setSize = function (v) { for (var i = 0; i < lines.length; i++) lines[i].style.fontSize = v + 'px'; };
+    var widest = function () {
+      var worst = 0;
+      for (var i = 0; i < lines.length; i++) { var r = lines[i].scrollWidth; if (r > worst) worst = r; }
+      return worst;
+    };
+    // نبدأ من آخر مقاس ظبط (مخزّن) عشان نتقارب في خطوة واحدة على الأغلب
+    var size = Math.min(36, Math.max(13, st.msize || 36));
+    setSize(size);
+    var worst = widest();
+    for (var guard = 0; guard < 5; guard++) {
+      if (worst <= w + 1 || size <= 13) break;
+      size = Math.max(13, size * (w / worst) * 0.995);
+      setSize(size);
+      worst = widest();
     }
+    if (size > 13) { st.msize = Math.round(size * 10) / 10; set('msize', st.msize); }
   }
 
   function openReader(kind, n, focusA) {
