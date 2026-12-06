@@ -1017,7 +1017,7 @@
     return w.length >= 2 ? w : '';
   }
   var IDX = null;
-  function buildIndex() {
+  function buildTopicIndex() {
     if (IDX) return IDX;
     var post = {}, df = {}, s, a, i;
     for (s = 1; s <= 114; s++) {
@@ -1037,7 +1037,7 @@
     return IDX;
   }
   function similarAyahs(s, a, limit) {
-    var ix = buildIndex(), target = {}, toks = normAr(disp(s, a)).split(/\s+/), i;
+    var ix = buildTopicIndex(), target = {}, toks = normAr(disp(s, a)).split(/\s+/), i;
     for (i = 0; i < toks.length; i++) {
       var st = stemAr(toks[i]);
       if (st) target[st] = 1;
@@ -1059,7 +1059,7 @@
     });
   }
   function topicSearch(q) {
-    var ix = buildIndex(), st = stemAr(q), hits = [];
+    var ix = buildTopicIndex(), st = stemAr(q), hits = [];
     if (!st) return hits;
     var list = ix.post[st] || [];
     list.forEach(function (g) {
