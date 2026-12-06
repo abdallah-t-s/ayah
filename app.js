@@ -726,6 +726,58 @@
     return html;
   }
 
+  // ---------- التمرير التلقائي ----------
+  var SCR = { on: false, paused: false, raf: 0, last: 0, speed: st.sspeed || 60, lock: null };
+  function keepAwake(on) {
+    try {
+      if (on) {
+        if (navigator.wakeLock && !SCR.lock) {
+          navigator.wakeLock.request('screen').then(function (l) {
+            SCR.lock = l;
+            l.addEventListener('release', function () { SCR.lock = null; });
+          }).catch(function () {});
+        }
+      } else if (SCR.lock) { SCR.lock.release(); SCR.lock = null; }
+    } catch (e) {}
+  }
+  function scLabel() {
+    var b = document.getElementById('scpause');
+    if (b) b.textContent = SCR.paused ? 'متابعة' : 'إيقاف مؤقت';
+  }
+  function stopScroll() {
+    SCR.on = false; SCR.paused = false;
+    if (SCR.raf) cancelAnimationFrame(SCR.raf);
+    SCR.raf = 0;
+    keepAwake(false);
+    var b = document.getElementById('scrollBtn');
+    if (b) { b.classList.remove('on'); b.textContent = 'تمرير'; }
+    var bar = document.getElementById('scbar');
+    if (bar) bar.hidden = true;
+  }
+  function startScroll() {
+    if (SCR.on) return;
+    SCR.on = true; SCR.paused = false;
+    var b = document.getElementById('scrollBtn');
+    if (b) { b.classList.add('on'); b.textContent = 'إيقاف'; }
+    var bar = document.getElementById('scbar');
+    if (bar) { bar.hidden = false; var r = document.getElementById('scspeed'); if (r) r.value = SCR.speed; }
+    scLabel();
+    keepAwake(true);
+    SCR.last = performance.now();
+    var step = function (t) {
+      if (!SCR.on) return;
+      var dt = Math.min(80, t - SCR.last);
+      SCR.last = t;
+      if (!SCR.paused) {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        if (window.pageYOffset >= max - 1) { SCR.paused = true; scLabel(); }
+        else window.scrollBy(0, SCR.speed * dt / 1000);
+      }
+      SCR.raf = requestAnimationFrame(step);
+    };
+    SCR.raf = requestAnimationFrame(step);
+  }
+
   function readerView(kind, n, focusA) {
     var refs, title, sub, back;
     if (kind === 's') {
@@ -755,6 +807,7 @@
       '<a class="back" href="#/">→</a>' +
       '<div class="rtitle"><b>' + title + '</b><i>' + sub + '</i></div>' +
       '<button class="mode" id="modeBtn">' + (kind === 'p' ? 'سورة' : 'صفحة') + '</button>' +
+      '<button class="mode" id="scrollBtn" aria-label="التمرير التلقائي">تمرير</button>' +
       (kind === 'p' ? '<button class="mode' + (st.taj ? ' on' : '') + '" id="tjBtn" aria-label="أحكام التجويد">الأحكام</button>' : '') +
       (kind === 'p' ? '' : '<button class="mode fbtn" id="focusBtn" title="وضع التركيز" aria-label="وضع التركيز">⌖</button>') +
       '</div>';
@@ -778,6 +831,12 @@
     }
     html += '</article>';
 
+    html += '<div class="scbar" id="scbar" hidden>' +
+      '<span class="sc-l">سرعة</span>' +
+      '<input type="range" id="scspeed" min="10" max="240" step="10" aria-label="سرعة التمرير">' +
+      '<button class="sc-b" id="scpause">إيقاف مؤقت</button>' +
+      '<button class="sc-b" id="scstop">إغلاق</button>' +
+      '</div>';
     html += '<div class="pbar" id="pbar">' +
       '<div class="pprog" id="pprog"><i id="pfill"></i></div>' +
       (kind === 'p' ? '<button class="pb pm" id="pmode" aria-label="تبديل بين عرض الصفحة والنص">' + (mp ? 'نص' : 'صفحة') + '</button>' : '') +
@@ -1587,6 +1646,7 @@
   function route() {
     var h = location.hash.replace(/^#/, '');
     stopPlayer();
+    if (typeof stopScroll === 'function') stopScroll();
     applyTheme();
     window.scrollTo(0, 0);
     var m;
@@ -1794,6 +1854,15 @@
       else { var hs = location.hash.match(/^#\/s\/(\d+)/); if (hs) cs = +hs[1]; }
       tjLoad(cs, function () { route(); });
     };
+
+    var scb = document.getElementById('scrollBtn');
+    if (scb) scb.onclick = function () { if (SCR.on) stopScroll(); else startScroll(); };
+    var scp = document.getElementById('scpause');
+    if (scp) scp.onclick = function () { SCR.paused = !SCR.paused; scLabel(); };
+    var scs = document.getElementById('scstop');
+    if (scs) scs.onclick = stopScroll;
+    var scr = document.getElementById('scspeed');
+    if (scr) scr.oninput = function () { SCR.speed = +scr.value; set('sspeed', SCR.speed); };
 
     document.getElementById('modeBtn').onclick = function () {
       if (kind === 'p') {
