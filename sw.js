@@ -1,5 +1,5 @@
 /* خدمة العمل بدون إنترنت */
-var V = 'ayah-v9';
+var V = 'ayah-v10';
 var ASSETS = [
   './', './index.html', './app.css', './app.js', './font.js',
   './quran-a.js', './quran-b.js', './quran-c.js', './quran-d.js', './quran-e.js', './quran-f.js', './quran-g.js', './quran.js', './quran-layout.js',
@@ -7,7 +7,7 @@ var ASSETS = [
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) {
-    return Promise.all(ASSETS.map(function (u) { return c.add(u).catch(function () {}); }));
+    return Promise.all(ASSETS.map(function (u) { return c.add(new Request(u, { cache: 'no-store' })).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
@@ -21,11 +21,14 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(caches.match('./index.html').then(function (r) { return r || fetch(req); }));
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
+      if (res && res.ok) { var c = res.clone(); caches.open(V).then(function (cc) { cc.put('./index.html', c); }); }
+      return res;
+    }).catch(function () { return caches.match('./index.html').then(function (r) { return r || fetch(req); }); }));
     return;
   }
   if (/\.(?:html|css|js)$/.test(url.pathname)) {
-    e.respondWith(fetch(req).then(function (res) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
       if (res && res.ok) { var c = res.clone(); caches.open(V).then(function (cc) { cc.put(req, c); }); }
       return res;
     }).catch(function () { return caches.match(req); }));
