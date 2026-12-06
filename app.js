@@ -369,8 +369,14 @@
       sub = (SURAHS[n - 1].type === 'Meccan' ? 'مكية' : 'مدنية') + ' · ' + num(SURAHS[n - 1].count) + ' آية';
     } else if (kind === 'p') {
       refs = refsPage(n);
-      title = 'صفحة ' + num(n);
-      sub = 'من ' + num(604);
+      if (window.innerWidth < 360) {
+        var f0 = refs[0];
+        title = 'سورة ' + SURAHS[f0.s - 1].name;
+        sub = 'الجزء ' + num(juzOf(f0.s, f0.a));
+      } else {
+        title = 'صفحة ' + num(n);
+        sub = 'من ' + num(604);
+      }
     } else if (kind === 'h') {
       refs = refsHizb(n);
       title = 'الحزب ' + num(n);
