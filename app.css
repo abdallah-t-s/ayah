@@ -407,3 +407,13 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .note-t { font-family:var(--quran); font-size:19px; line-height:2; margin:8px 0; }
 .note-box { width:100%; min-height:110px; margin-top:10px; padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); font-family:var(--ui); font-size:15px; line-height:1.8; resize:vertical; }
 .rc-actions .linkrow { display:block; width:100%; text-align:center; margin-top:10px; background:var(--surface2); border:1px solid var(--line); border-radius:14px; padding:11px; font-family:var(--ui); font-size:13px; color:var(--ink); cursor:pointer; }
+.q-ask { font-family:var(--ui); font-size:14px; color:var(--muted); margin:16px 0 8px; }
+.q-opts { display:flex; flex-direction:column; gap:8px; }
+.q-opt { font-family:var(--quran); font-size:20px; line-height:1.9; padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); cursor:pointer; text-align:right; }
+.q-opt.right { border-color:#2e7d32; background:rgba(46,125,50,.12); }
+.q-opt.wrong { border-color:#c62828; background:rgba(198,40,40,.10); }
+.q-res { font-family:var(--ui); font-size:14px; margin-top:10px; min-height:20px; }
+.hz-mode { margin-top:12px; }
+.th-body h4 { font-family:var(--ui); font-size:13px; color:var(--muted); margin:14px 0 6px; font-weight:600; }
+.th-body p { font-family:var(--ui); font-size:15px; line-height:1.95; margin:0 0 10px; }
+.quick .sbox { min-width:0; }
