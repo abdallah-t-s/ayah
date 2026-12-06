@@ -77,10 +77,23 @@
     mode: get('mode', 'surah'),
     last: get('last', null),
     marks: get('marks', []),
-    days: get('days', {})
+    days: get('days', {}),
+    focus: get('focus', false),
+    reciter: get('reciter', 'Alafasy_128kbps'),
+    repeat: get('repeat', false)
   };
   var SIZES = [1.55, 1.8, 2.05, 2.35, 2.7];
   var LINES = [1.85, 2.15, 2.5];
+  var RECITERS = [
+    ['Alafasy_128kbps', 'مشاري العفاسي'],
+    ['Abdul_Basit_Murattal_192kbps', 'عبد الباسط مرتل'],
+    ['Husary_128kbps', 'محمود خليل الحصري'],
+    ['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي']
+  ];
+  function pad3(n) { return ('00' + n).slice(-3); }
+  function audioUrl(s, a) {
+    return 'https://everyayah.com/data/' + st.reciter + '/' + pad3(s) + pad3(a) + '.mp3';
+  }
 
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', st.theme);
@@ -328,6 +341,7 @@
       '<a class="back" href="#/">→</a>' +
       '<div class="rtitle"><b>' + title + '</b><i>' + sub + '</i></div>' +
       '<button class="mode" id="modeBtn">' + (kind === 'p' ? 'سورة' : 'صفحة') + '</button>' +
+      (kind === 'p' ? '' : '<button class="mode fbtn" id="focusBtn" title="وضع التركيز" aria-label="وضع التركيز">⌖</button>') +
       '</div>';
 
     html += '<article class="page" id="page">';
@@ -346,6 +360,16 @@
       else html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: true }) + '</div>';
     }
     html += '</article>';
+
+    html += '<div class="pbar" id="pbar">' +
+      '<button class="pb" id="pprev" aria-label="السابق">⏮</button>' +
+      '<button class="pb play" id="pplay" aria-label="تشغيل">▶</button>' +
+      '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
+      '<button class="pb' + (st.repeat ? ' on' : '') + '" id="prep" aria-label="تكرار الآية">⟳</button>' +
+      '<select id="prec" aria-label="القارئ">' +
+      RECITERS.map(function (r) { return '<option value="' + r[0] + '"' + (st.reciter === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') +
+      '</select>' +
+      '<div class="pinfo" id="pinfo">الاستماع يحتاج إنترنت</div></div>';
     return { html: html, refs: refs, kind: kind, n: n, focusA: focusA };
   }
 
@@ -453,6 +477,10 @@
       '<li>الأحزاب: ' + num(60) + '</li><li>مواضع السجود: ' + num(D.sajda.length) + '</li>' +
       '</ul>' +
       '<p class="dim">تمت مقارنة كل آية في التطبيق بالملف الأصلي عند البناء: ' + num(TOTAL) + ' آية، صفر اختلاف.</p>' +
+      '<h3 class="ah">الاستماع</h3>' +
+      '<p>الصوت بيتحمّل وقت التشغيل من everyayah.com (أرشيف تلاوات منشور)، مفيش أي ملف صوت جوه التطبيق.</p>' +
+      '<p class="src">everyayah.com<br><a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a></p>' +
+      '<p class="dim">التلاوات المتاحة: العفاسي، عبد الباسط (مرتل)، الحصري، المنشاوي. الاستماع يحتاج اتصال بالإنترنت، وباقي التطبيق يشتغل أوفلاين.</p>' +
       '<p class="dim">الخط: Noto Naskh Arabic (رخصة SIL Open Font License 1.1) — من Google Noto، مضمَّن داخل التطبيق ليعمل دون إنترنت.</p>';
 
     html += '<h3 class="ah">حالة المراحل</h3><div class="phases">';
@@ -585,6 +613,7 @@
 
   function route() {
     var h = location.hash.replace(/^#/, '');
+    stopPlayer();
     applyTheme();
     window.scrollTo(0, 0);
     var m;
@@ -720,11 +749,125 @@
     app.querySelector('#page').addEventListener('click', function (e) {
       var el = e.target.closest ? e.target.closest('.aya') : null;
       if (!el) return;
+      if (st.focus && !el.classList.contains('cur')) {
+        var prev = document.querySelector('.aya.cur');
+        if (prev) prev.classList.remove('cur');
+        el.classList.add('cur');
+        return;
+      }
       openSheet(+el.getAttribute('data-s'), +el.getAttribute('data-a'));
     });
 
+    var fbtn = document.getElementById('focusBtn');
+    if (fbtn) {
+      fbtn.classList.toggle('on', !!st.focus);
+      fbtn.onclick = function () {
+        st.focus = !st.focus; set('focus', st.focus);
+        fbtn.classList.toggle('on', !!st.focus);
+        var ay = document.querySelector('.ayat');
+        if (ay) ay.classList.toggle('focus', !!st.focus);
+        if (!st.focus) { var c = document.querySelector('.aya.cur'); if (c) c.classList.remove('cur'); }
+      };
+      var ay0 = document.querySelector('.ayat');
+      if (ay0) ay0.classList.toggle('focus', !!st.focus);
+    }
+
+    setupPlayer(v.refs, focusA);
+
     window.addEventListener('scroll', onScroll, { passive: true });
     setTimeout(trackPos, 400);
+  }
+
+  // ---------- الاستماع ----------
+  var AU = null, CACHE = null, P_IDX = 0, P_REFS = null;
+  function stopPlayer() { try { if (AU && !AU.paused) AU.pause(); } catch (e) {} }
+  function mkAudio() {
+    var a = new Audio();
+    a.preload = 'auto';
+    a.addEventListener('play', function () { setPlayIcon(true); });
+    a.addEventListener('pause', function () { setPlayIcon(false); });
+    a.addEventListener('error', function () { setPInfo('تعذّر تحميل الصوت — تأكد من الاتصال'); });
+    a.addEventListener('ended', function () {
+      if (st.repeat) { a.currentTime = 0; a.play().catch(function () {}); return; }
+      playAt(P_IDX + 1);
+    });
+    return a;
+  }
+  function preload(i) {
+    if (!P_REFS || i >= P_REFS.length) { CACHE = null; return; }
+    try {
+      CACHE = mkAudio();
+      CACHE.src = audioUrl(P_REFS[i].s, P_REFS[i].a);
+      CACHE.load();
+    } catch (e) { CACHE = null; }
+  }
+  function setupPlayer(refs, focusA) {
+    P_REFS = refs;
+    P_IDX = 0;
+    if (focusA) {
+      for (var i = 0; i < refs.length; i++) if (refs[i].a === focusA) { P_IDX = i; break; }
+    }
+    if (!AU) AU = mkAudio();
+    var prec = document.getElementById('prec');
+    if (prec) prec.onchange = function () {
+      st.reciter = prec.value; set('reciter', st.reciter);
+      CACHE = null;
+      if (!AU.paused) playAt(P_IDX); else setPInfo('القارئ: ' + prec.options[prec.selectedIndex].textContent);
+    };
+    var pp = document.getElementById('pplay');
+    if (pp) pp.onclick = function () {
+      if (AU.paused) playAt(AU.src ? P_IDX : P_IDX);
+      else AU.pause();
+    };
+    var pn = document.getElementById('pnext');
+    if (pn) pn.onclick = function () { playAt(P_IDX + 1); };
+    var pv = document.getElementById('pprev');
+    if (pv) pv.onclick = function () { playAt(P_IDX - 1); };
+    var pr = document.getElementById('prep');
+    if (pr) pr.onclick = function () {
+      st.repeat = !st.repeat; set('repeat', st.repeat);
+      pr.classList.toggle('on', !!st.repeat);
+    };
+    setPlayIcon(false);
+    setPInfo('الاستماع يحتاج إنترنت');
+  }
+  function setPlayIcon(on) {
+    var b = document.getElementById('pplay');
+    if (b) b.textContent = on ? '❚❚' : '▶';
+  }
+  function setPInfo(t) {
+    var el = document.getElementById('pinfo');
+    if (el) el.textContent = t;
+  }
+  function markPlaying(s, a) {
+    var prev = document.querySelector('.aya.playing, .num.playing');
+    if (prev) prev.classList.remove('playing');
+    var el = document.getElementById('a' + s + '_' + a);
+    if (el) {
+      el.classList.add('playing');
+      var y = el.getBoundingClientRect().top + window.pageYOffset - 140;
+      if (Math.abs(window.pageYOffset - y) > 80) window.scrollTo(0, Math.max(0, y));
+    }
+  }
+  function playAt(i) {
+    if (!P_REFS || !P_REFS.length) return;
+    if (i < 0) i = 0;
+    if (i >= P_REFS.length) { AU.pause(); setPlayIcon(false); setPInfo('انتهت'); return; }
+    P_IDX = i;
+    var r = P_REFS[i];
+    var url = audioUrl(r.s, r.a);
+    if (CACHE && CACHE.src && CACHE.src.indexOf(url) >= 0) {
+      AU.pause();
+      AU = CACHE;
+      CACHE = null;
+    } else {
+      AU.src = url;
+    }
+    var p = AU.play();
+    if (p && p.catch) p.catch(function () { setPInfo('اضغط ▶ للتشغيل'); });
+    markPlaying(r.s, r.a);
+    setPInfo('سورة ' + SURAHS[r.s - 1].name + ' · آية ' + num(r.a));
+    preload(i + 1);
   }
 
   // ---------- بطاقة الآية ----------
