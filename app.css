@@ -352,8 +352,9 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .ms-hs { font-weight:700; }
 .ms-hj { color:var(--muted); }
 .ms-b { position:relative; padding:0 3px; font-family:var(--quran); }
-.ms-l { display:flex; justify-content:space-between; align-items:baseline; white-space:nowrap; line-height:1.9; }
-.ms-l.hdr { justify-content:center; align-items:center; gap:.7em; font-family:var(--ui); font-size:.42em;
+.ms-l { display:block; text-align:right; white-space:nowrap; line-height:1.9; }
+.ms-i { display:inline-block; }
+.ms-l.hdr { display:flex; justify-content:center; align-items:center; gap:.7em; font-family:var(--ui); font-size:.42em;
   color:var(--accent); border-top:1px solid var(--line); border-bottom:1px solid var(--line);
   padding:2px 0; margin:5px 0; white-space:normal; }
 .ms-l.hdr.bism { border:0; padding:0; margin:1px 0 5px; }
