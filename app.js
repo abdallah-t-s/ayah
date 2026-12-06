@@ -1665,6 +1665,108 @@
       .catch(function () { show('تعذّر التحميل — محتاج إنترنت أول مرة.'); });
   }
 
+
+  // ---------- صورة الآية للمشاركة ----------
+  function drawAyahCanvas(s, a) {
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#f7f2e7'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#1f5c3a'; g.lineWidth = 5;
+    g.strokeRect(46, 46, W - 92, H - 92);
+    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+
+    var text = disp(s, a);
+    var maxW = W - 210;
+    var sizes = [56, 48, 42, 36, 30, 26];
+    var chosen = null;
+    for (var k = 0; k < sizes.length; k++) {
+      var fs = sizes[k];
+      g.font = fs + 'px "Noto Naskh Arabic", serif';
+      var words = text.split(/\s+/), lines = [], line = '';
+      for (var i = 0; i < words.length; i++) {
+        var test = line ? line + ' ' + words[i] : words[i];
+        if (g.measureText(test).width > maxW && line) { lines.push(line); line = words[i]; }
+        else line = test;
+      }
+      if (line) lines.push(line);
+      var lh = Math.round(fs * 1.85);
+      if (lines.length * lh <= H - 420) { chosen = { fs: fs, lines: lines, lh: lh }; break; }
+    }
+    if (!chosen) {
+      chosen = { fs: 26, lines: [text.slice(0, 400)], lh: 48 };
+    }
+
+    g.font = chosen.fs + 'px "Noto Naskh Arabic", serif';
+    g.fillStyle = '#141414';
+    var totalH = chosen.lines.length * chosen.lh;
+    var startY = H / 2 - totalH / 2 + chosen.fs;
+    for (var j = 0; j < chosen.lines.length; j++) {
+      g.fillText(chosen.lines[j], W / 2, startY + j * chosen.lh);
+    }
+    g.font = '34px "Noto Naskh Arabic", serif';
+    g.fillStyle = '#1f5c3a';
+    g.fillText('سورة ' + SURAHS[s - 1].name + ' · آية ' + num(a), W / 2, startY + totalH + 70);
+    g.font = '26px "Noto Naskh Arabic", serif';
+    g.fillStyle = '#8a8577';
+    g.fillText('آية · AYAH', W / 2, H - 92);
+    g.font = '18px "Noto Naskh Arabic", serif';
+    g.fillText('النص: مشروع تنزيل (tanzil.net)', W / 2, H - 60);
+    return cv;
+  }
+
+  function openShareImage(s, a) {
+    sheet.innerHTML = '<div class="sheet-in tall">' +
+      '<div class="sh-grab"></div>' +
+      '<div class="sh-h"><b>صورة الآية</b><span>سورة ' + esc(SURAHS[s - 1].name) + ' · آية ' + num(a) + '</span></div>' +
+      '<div class="imgwrap" id="imgWrap">بيتجهّز…</div>' +
+      '<div class="sh-b"><button class="sb" id="imgSave">⤓ حفظ الصورة</button>' +
+      '<button class="sb" id="imgShare">↗ مشاركة</button></div></div>';
+    sheet.classList.add('on');
+
+    var wrap = document.getElementById('imgWrap');
+    var cv = null;
+    document.fonts.load('56px "Noto Naskh Arabic"').then(function () {
+      cv = drawAyahCanvas(s, a);
+      var url = cv.toDataURL('image/png');
+      wrap.innerHTML = '<img alt="صورة الآية" src="' + url + '">';
+    }).catch(function () {
+      cv = drawAyahCanvas(s, a);
+      wrap.innerHTML = '<img alt="صورة الآية" src="' + cv.toDataURL('image/png') + '">';
+    });
+
+    document.getElementById('imgSave').addEventListener('click', function () {
+      if (!cv) { toast('لسه بتتجهّز'); return; }
+      cv.toBlob(function (blob) {
+        if (!blob) { toast('تعذّر إنشاء الصورة'); return; }
+        var u = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = u; link.download = 'ayah-' + s + '-' + a + '.png';
+        document.body.appendChild(link); link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+        toast('اتحفظت الصورة');
+      }, 'image/png');
+    });
+
+    document.getElementById('imgShare').addEventListener('click', function () {
+      if (!cv) { toast('لسه بتتجهّز'); return; }
+      cv.toBlob(function (blob) {
+        if (!blob) { toast('تعذّر إنشاء الصورة'); return; }
+        var file = new File([blob], 'ayah-' + s + '-' + a + '.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({
+            files: [file],
+            title: 'سورة ' + SURAHS[s - 1].name + ' · آية ' + a
+          }).catch(function () {});
+        } else {
+          toast('المشاركة مش متاحة هنا — استخدم «حفظ الصورة»');
+        }
+      }, 'image/png');
+    });
+  }
+
   function openNote(s, a) {
     var k = s + ':' + a;
     var cur = (st.notes && st.notes[k]) || '';
@@ -1702,6 +1804,7 @@
       '<button class="sb" data-act="tafsir">📖 تفسير</button>' +
       '<button class="sb" data-act="note">✎ ملاحظة</button>' +
       '<button class="sb" data-act="sim">◈ متشابهات</button>' +
+      '<button class="sb" data-act="img">⤴ صورة</button>' +
       '<button class="sb" data-act="page">▤ الصفحة</button>' +
       '</div></div>';
     sheet.classList.add('on');
@@ -1726,6 +1829,8 @@
           document.body.removeChild(ta);
         }
         closeSheet();
+      } else if (act === 'img') {
+        openShareImage(s, a);
       } else if (act === 'sim') {
         openSimilar(s, a);
       } else if (act === 'note') {
