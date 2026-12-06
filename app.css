@@ -191,7 +191,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
   font-family: var(--ui); outline: none;
 }
 .searchbar input:focus { border-color: var(--accent); }
-.qclear { width: 44px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.qclear { width: 44px; min-width: 44px; flex: 0 0 44px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
 .results { padding: 0 14px 20px; }
 .rcount { font-size: 12px; color: var(--muted); padding: 2px 4px 10px; }
 .rrow { display: block; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
