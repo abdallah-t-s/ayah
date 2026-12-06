@@ -58,10 +58,22 @@ check('tabs', (await ev(`document.querySelectorAll('#tabs a').length`)) === 5, '
 await ev(`location.hash='#/s/2/255'`); await wait(1200);
 check('reader-ayah', await until(`!!document.getElementById('a2_255')`));
 
-// mushaf page view
-await ev(`location.hash='#/p/3'`); await wait(1500);
-const lines = await ev(`document.querySelectorAll('.ml').length`);
-check('mushaf-15-lines', lines === 15, 'lines=' + lines);
+// mushaf page view (604 pages, printed line breaks)
+await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
+await ev(`location.hash='#/p/469'`); await wait(2200);
+const msLines = await ev(`document.querySelectorAll('.ms-l').length`);
+check('mushaf-15-lines', msLines === 15, 'lines=' + msLines);
+const msHead = await ev(`(document.querySelector('.ms-h')||{}).innerText||''`);
+check('mushaf-header', /الجزء/.test(msHead) && /الحزب/.test(msHead) && /سورة/.test(msHead), msHead.replace(/\n/g, ' | ').slice(0, 70));
+const msPage = await ev(`(document.querySelector('.ms-pn')||{}).textContent||''`);
+check('mushaf-page-number', msPage === '٤٦٩', msPage);
+const msOver = await ev(`[...document.querySelectorAll('.ms-l')].filter(l=>l.scrollWidth>l.clientWidth+1).length`);
+check('mushaf-no-overflow', msOver === 0, 'over=' + msOver);
+const msNums = await ev(`document.querySelectorAll('.ms-n').length`);
+check('mushaf-ayah-numbers', msNums >= 5, 'nums=' + msNums);
+await ev(`document.querySelector('.ms-n').click()`); await wait(1000);
+check('mushaf-number-opens-sheet', await ev(`document.getElementById('sheet').classList.contains('on')`));
+await ev(`document.getElementById('sheet').classList.remove('on')`); await wait(200);
 
 // search (the regression guard)
 await ev(`location.hash='#/search/صبر'`); await wait(1800);
