@@ -423,3 +423,5 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .sim-t { display:block; font-family:var(--quran); font-size:18px; line-height:1.9; margin-top:4px; }
 .res-count { font-family:var(--ui); font-size:12px; color:var(--muted); padding:6px 2px; }
 .rrow .r-m { display:block; font-family:var(--ui); font-size:12px; color:var(--muted); margin-bottom:5px; }
+.imgwrap { margin:10px 0; text-align:center; }
+.imgwrap img { max-width:100%; border-radius:14px; border:1px solid var(--line); }
