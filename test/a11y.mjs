@@ -2,7 +2,7 @@
 // تكرار المعرفات، حجم أهداف اللمس، ولغة/اتجاه الصفحة.
 // الاستخدام: node test/a11y.mjs [port]
 const PORT = process.argv[2] || '8123';
-const BASE = `http://127.0.0.1:${PORT}/index.html`;
+const BASE = process.env.AYAH_BASE || `http://127.0.0.1:${PORT}/index.html`;
 const CDP = 'http://127.0.0.1:9222';
 
 const tab = await (await fetch(`${CDP}/json/new?about:blank`, { method: 'PUT' })).json();
