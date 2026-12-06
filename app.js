@@ -81,7 +81,10 @@
     focus: get('focus', false),
     reciter: get('reciter', 'Alafasy_128kbps'),
     repeat: get('repeat', false),
-    tafsir: get('tafsir', 'ar-tafsir-muyassar')
+    tafsir: get('tafsir', 'ar-tafsir-muyassar'),
+    hifz: get('hifz', null),
+    srs: get('srs', {}),
+    notes: get('notes', {})
   };
   var SIZES = [1.55, 1.8, 2.05, 2.35, 2.7];
   var LINES = [1.85, 2.15, 2.5];
@@ -250,6 +253,16 @@
         '<div class="cont-t">سورة ' + esc(SURAHS[L.s - 1].name) + ' · آية ' + num(L.a) + '</div>' +
         '<div class="cont-m">الجزء ' + num(juzOf(L.s, L.a)) + ' · صفحة ' + num(pageOf(L.s, L.a)) + '</div></div>' +
         '<div class="cont-r">' + num(pct) + '<small>٪</small></div></a>';
+    }
+
+    if (st.hifz) {
+      var _ps = planStats();
+      var _pct = _ps.total ? Math.round(_ps.learned / _ps.total * 100) : 0;
+      html += '<a class="hifzcard" href="#/hifz">' +
+        '<div class="hz-c-l"><div class="d-k">ورد الحفظ</div>' +
+        '<div class="hz-c-t">سورة ' + esc(SURAHS[st.hifz.s - 1].name) + ' · ' + num(_ps.learned) + ' / ' + num(_ps.total) + '</div>' +
+        '<div class="d-m">مستحق للمراجعة: ' + num(_ps.due) + ' آية</div></div>' +
+        '<div class="cont-r">' + num(_pct) + '<small>٪</small></div></a>';
     }
 
     html += '<div class="quick">' +
@@ -641,6 +654,198 @@
     trackTimer = setTimeout(trackPos, 220);
   }
 
+
+  // ---------- الحفظ والمراجعة والملاحظات ----------
+  var BOX_DAYS = [1, 3, 7, 14, 30];
+  function dkey(d) {
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function todayK() { return dkey(new Date()); }
+  function inDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return dkey(d); }
+  function hk(s, a) { return s + ':' + a; }
+
+  function planList() {
+    var P = st.hifz;
+    if (!P) return [];
+    var out = [], a;
+    for (a = P.from; a <= P.to; a++) out.push({ s: P.s, a: a });
+    return out;
+  }
+  function planStats() {
+    var list = planList(), learned = 0, due = 0, t = todayK();
+    list.forEach(function (x) {
+      var r = st.srs[hk(x.s, x.a)];
+      if (r) { learned++; if (r.due <= t) due++; }
+    });
+    return { total: list.length, learned: learned, due: due };
+  }
+  function newBatch() {
+    var P = st.hifz;
+    if (!P) return [];
+    var out = [], a;
+    for (a = P.from; a <= P.to && out.length < P.per; a++) {
+      if (!st.srs[hk(P.s, a)]) out.push({ s: P.s, a: a });
+    }
+    return out;
+  }
+  function dueBatch() {
+    var t = todayK(), out = [];
+    planList().forEach(function (x) {
+      var r = st.srs[hk(x.s, x.a)];
+      if (r && r.due <= t) out.push({ s: x.s, a: x.a });
+    });
+    return out;
+  }
+
+  function hifzView() {
+    var P = st.hifz;
+    var html = '<div class="rbar"><a class="back" href="#/">→</a>' +
+      '<div class="rtitle"><b>الحفظ</b><i>خطة ومراجعة على الجهاز</i></div></div><div class="setwrap">';
+
+    if (!P) {
+      html += '<section class="set"><h3>خطة حفظ جديدة</h3>' +
+        '<p class="dim">اختار سورة ومقطع، وحدد عدد آيات جديدة كل يوم. التطبيق يبني لك مراجعة متباعدة تلقائيًا (١ · ٣ · ٧ · ١٤ · ٣٠ يوم) وكل حاجة محفوظة على جهازك.</p>' +
+        '<div class="hz-form">' +
+        '<label>السورة<select id="hzS">' + SURAHS.map(function (S) {
+          return '<option value="' + S.n + '"' + (S.n === 78 ? ' selected' : '') + '>' + num(S.n) + ' · ' + esc(S.name) + '</option>';
+        }).join('') + '</select></label>' +
+        '<div class="hz-row"><label>من آية<input id="hzFrom" type="number" min="1" value="1" inputmode="numeric"></label>' +
+        '<label>إلى آية<input id="hzTo" type="number" min="1" inputmode="numeric" value=""></label></div>' +
+        '<div class="hz-row"><label>جديد كل يوم<input id="hzPer" type="number" min="1" max="30" value="5" inputmode="numeric"></label></div>' +
+        '<button class="bigbtn" id="hzStart">ابدأ الخطة</button></div></section>';
+      html += '</div>';
+      return html;
+    }
+
+    var stt = planStats();
+    var pct = stt.total ? Math.round(stt.learned / stt.total * 100) : 0;
+    var nb = newBatch().length, db = dueBatch().length;
+    html += '<section class="set"><h3>سورة ' + esc(SURAHS[P.s - 1].name) + ' · من ' + num(P.from) + ' إلى ' + num(P.to) + '</h3>' +
+      '<div class="hz-prog"><div class="hz-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="hz-num">' + num(stt.learned) + ' / ' + num(stt.total) + ' · ' + num(pct) + '٪</div></div>' +
+      '<p class="dim">جديد النهارده: ' + num(nb) + ' آية · مستحق للمراجعة: ' + num(db) + ' آية</p>' +
+      '<button class="bigbtn" id="hzRun">' + (db ? 'ابدأ المراجعة' : 'ابدأ ورد اليوم') + '</button>' +
+      '<div class="hz-links"><a class="linkrow" href="#/notes">ملاحظاتي</a>' +
+      '<button class="linkrow" id="hzEnd">إنهاء الخطة</button></div></section>';
+    html += '</div>';
+    return html;
+  }
+
+  function bindHifz() {
+    var P = st.hifz;
+    if (!P) {
+      var sel = document.getElementById('hzS');
+      var from = document.getElementById('hzFrom'), to = document.getElementById('hzTo'), per = document.getElementById('hzPer');
+      if (sel) sel.addEventListener('change', function () {
+        to.value = SURAHS[+sel.value - 1].count;
+      });
+      var btn = document.getElementById('hzStart');
+      if (btn) btn.addEventListener('click', function () {
+        var s = +sel.value, f = +from.value || 1, t = +to.value || SURAHS[s - 1].count, p = +per.value || 5;
+        if (f < 1) f = 1;
+        if (t > SURAHS[s - 1].count) t = SURAHS[s - 1].count;
+        if (t < f) { toast('المقطع غلط'); return; }
+        st.hifz = { s: s, from: f, to: t, per: p, start: todayK() };
+        set('hifz', st.hifz);
+        go('#/hifz');
+      });
+      return;
+    }
+    var run = document.getElementById('hzRun');
+    if (run) run.addEventListener('click', function () { startRun(); });
+    var end = document.getElementById('hzEnd');
+    if (end) end.addEventListener('click', function () {
+      if (!confirm('إنهاء الخطة؟ تقدّمك ومراجعاتك هتفضل محفوظة.')) return;
+      st.hifz = null; set('hifz', null); go('#/hifz');
+    });
+  }
+
+  var SESS = null, SESS_I = 0;
+  function startRun() {
+    var due = dueBatch(), nw = newBatch();
+    SESS = due.concat(nw);
+    SESS_I = 0;
+    if (!SESS.length) { toast('مفيش جديد ولا مراجعة النهارده — خلصت وردك'); return; }
+    go('#/hifz/run');
+  }
+
+  function runView() {
+    if (!SESS || !SESS.length) return '<div class="empty">مفيش ورد مفتوح.<br><span>ارجع لصفحة الحفظ وابدأ ورد اليوم.</span></div>';
+    var x = SESS[SESS_I];
+    var words = disp(x.s, x.a).split(/\s+/).slice(0, 3).join(' ');
+    var html = '<div class="rbar"><a class="back" href="#/hifz">→</a>' +
+      '<div class="rtitle"><b>ورد اليوم</b><i>' + num(SESS_I + 1) + ' من ' + num(SESS.length) + '</i></div></div>' +
+      '<div class="runwrap"><div class="card2" id="rcard">' +
+      '<div class="rc-meta">سورة ' + esc(SURAHS[x.s - 1].name) + ' · آية ' + num(x.a) + '</div>' +
+      '<div class="rc-hint">' + esc(words) + ' …</div>' +
+      '<div class="rc-full" id="rcFull" hidden>' + esc(disp(x.s, x.a)) + '</div>' +
+      '</div>' +
+      '<div class="rc-actions" id="rcActs">' +
+      '<button class="bigbtn" id="rcShow">أظهر الآية</button>' +
+      '</div></div>';
+    return html;
+  }
+
+  function bindRun() {
+    var show = document.getElementById('rcShow');
+    if (show) show.addEventListener('click', function () {
+      document.getElementById('rcFull').hidden = false;
+      var acts = document.getElementById('rcActs');
+      acts.innerHTML = '<button class="bigbtn ok" id="rcGood">حفظتها</button>' +
+        '<button class="bigbtn warn" id="rcAgain">محتاج مراجعة</button>' +
+        '<button class="linkrow" id="rcSkip">تخطي</button>';
+      document.getElementById('rcGood').addEventListener('click', function () { grade(true); });
+      document.getElementById('rcAgain').addEventListener('click', function () { grade(false); });
+      document.getElementById('rcSkip').addEventListener('click', function () { nextCard(); });
+    });
+  }
+
+  function grade(ok) {
+    var x = SESS[SESS_I], k = hk(x.s, x.a);
+    var r = st.srs[k] || { box: 0 };
+    if (ok) {
+      r.box = Math.min(r.box + 1, BOX_DAYS.length - 1);
+      r.due = inDays(BOX_DAYS[r.box]);
+    } else {
+      r.box = 0;
+      r.due = inDays(1);
+    }
+    r.seen = todayK();
+    st.srs[k] = r; set('srs', st.srs);
+    toast(ok ? 'تمام — المراجعة بعد ' + num(BOX_DAYS[r.box]) + ' يوم' : 'هتتراجع بكرة');
+    nextCard();
+  }
+  function nextCard() {
+    SESS_I++;
+    if (SESS_I >= SESS.length) {
+      SESS = null;
+      toast('خلصت ورد النهارده');
+      go('#/hifz');
+      return;
+    }
+    app.innerHTML = runView();
+    bindRun();
+  }
+
+  function notesView() {
+    var keys = Object.keys(st.notes || {});
+    var html = '<div class="rbar"><a class="back" href="#/">→</a>' +
+      '<div class="rtitle"><b>ملاحظاتي</b><i>' + num(keys.length) + ' ملاحظة</i></div></div>';
+    if (!keys.length) {
+      html += '<div class="empty">مفيش ملاحظات.<br><span>اضغط أي آية ثم «ملاحظة» واكتب اللي فهمته.</span></div>';
+      return html;
+    }
+    html += '<div class="mlist">';
+    keys.forEach(function (k) {
+      var p = k.split(':'), s = +p[0], a = +p[1];
+      html += '<a class="mrow" href="#/s/' + s + '/' + a + '">' +
+        '<span class="m-l"><b>سورة ' + esc(SURAHS[s - 1].name) + '</b><i>آية ' + num(a) + '</i></span>' +
+        '<span class="m-t">' + esc(st.notes[k].slice(0, 80)) + '</span></a>';
+    });
+    html += '</div>';
+    return html;
+  }
+
   // ---------- الرسم ----------
   var ctx = {};
 
@@ -693,6 +898,25 @@
     }
     if (h === '/marks') {
       app.innerHTML = marksView();
+      tabs.style.display = '';
+      setTab('marks');
+      return;
+    }
+    if (h === '/hifz') {
+      app.innerHTML = hifzView();
+      tabs.style.display = '';
+      setTab('hifz');
+      bindHifz();
+      return;
+    }
+    if (h === '/hifz/run') {
+      app.innerHTML = runView();
+      tabs.style.display = 'none';
+      bindRun();
+      return;
+    }
+    if (h === '/notes') {
+      app.innerHTML = notesView();
       tabs.style.display = '';
       setTab('marks');
       return;
@@ -1136,6 +1360,31 @@
       .catch(function () { show('تعذّر التحميل — محتاج إنترنت أول مرة.'); });
   }
 
+  function openNote(s, a) {
+    var k = s + ':' + a;
+    var cur = (st.notes && st.notes[k]) || '';
+    sheet.innerHTML = '<div class="sheet-in">' +
+      '<div class="sh-grab"></div>' +
+      '<div class="sh-h"><b>ملاحظة · سورة ' + esc(SURAHS[s - 1].name) + '</b><span>آية ' + num(a) + '</span></div>' +
+      '<div class="sh-t note-t">' + esc(disp(s, a)) + '</div>' +
+      '<textarea id="noteBox" class="note-box" placeholder="اكتب ملاحظتك على الآية…">' + esc(cur) + '</textarea>' +
+      '<div class="sh-b"><button class="sb" id="noteSave">حفظ</button>' +
+      '<button class="sb" id="noteDel">حذف</button></div></div>';
+    sheet.classList.add('on');
+    document.getElementById('noteSave').addEventListener('click', function () {
+      var v = document.getElementById('noteBox').value.trim();
+      if (v) { st.notes[k] = v; } else { delete st.notes[k]; }
+      set('notes', st.notes);
+      closeSheet();
+      toast(v ? 'اتحفظت الملاحظة' : 'اتحذفت الملاحظة');
+    });
+    document.getElementById('noteDel').addEventListener('click', function () {
+      delete st.notes[k]; set('notes', st.notes);
+      closeSheet();
+      toast('اتحذفت الملاحظة');
+    });
+  }
+
   function openSheet(s, a) {
     var marked = isMarked(s, a);
     sheet.innerHTML = '<div class="sheet-in">' +
@@ -1146,6 +1395,7 @@
       '<button class="sb" data-act="mark">' + (marked ? '✕ إزالة العلامة' : '⌑ علامة') + '</button>' +
       '<button class="sb" data-act="copy">⧉ نسخ</button>' +
       '<button class="sb" data-act="tafsir">📖 تفسير</button>' +
+      '<button class="sb" data-act="note">✎ ملاحظة</button>' +
       '<button class="sb" data-act="page">▤ الصفحة</button>' +
       '</div></div>';
     sheet.classList.add('on');
@@ -1170,6 +1420,8 @@
           document.body.removeChild(ta);
         }
         closeSheet();
+      } else if (act === 'note') {
+        openNote(s, a);
       } else if (act === 'tafsir') {
         openTafsir(s, a);
       } else if (act === 'page') {
