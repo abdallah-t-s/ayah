@@ -76,7 +76,8 @@
     line: get('line', 1),
     mode: get('mode', 'surah'),
     last: get('last', null),
-    marks: get('marks', [])
+    marks: get('marks', []),
+    days: get('days', {})
   };
   var SIZES = [1.55, 1.8, 2.05, 2.35, 2.7];
   var LINES = [1.85, 2.15, 2.5];
@@ -374,6 +375,24 @@
     return html;
   }
 
+  function statsLine() {
+    var days = st.days || {};
+    var keys = Object.keys(days);
+    var totalPages = 0, week = 0;
+    var now = new Date();
+    for (var i = 0; i < keys.length; i++) {
+      totalPages += days[keys[i]];
+      var parts = keys[i].split('-');
+      var d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+      if ((now - d) / 86400000 < 7) week += days[keys[i]];
+    }
+    var k = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+    var today = days[k] || 0;
+    if (!keys.length) return 'لسه مفيش قراءة مسجّلة. أول ما تفتح صفحة أو سورة هتتحسب هنا.';
+    return 'أيام القراءة: ' + num(keys.length) + ' · صفحات اليوم: ' + num(today) +
+      ' · آخر ٧ أيام: ' + num(week) + ' صفحة · الإجمالي: ' + num(totalPages) + ' صفحة';
+  }
+
   function settingsView() {
     var themes = [['paper', 'ورقي'], ['light', 'فاتح'], ['night', 'ليلي']];
     var html = '<div class="rbar"><a class="back" href="#/">→</a>' +
@@ -398,6 +417,8 @@
       '<button class="opt ' + (st.mode === 'surah' ? 'on' : '') + '" data-mode-set="surah">سورة</button>' +
       '<button class="opt ' + (st.mode === 'page' ? 'on' : '') + '" data-mode-set="page">صفحة</button>' +
       '</div></section>';
+
+    html += '<section class="set"><h3>إحصائيات القراءة</h3><div class="szlbl">' + statsLine() + '</div></section>';
 
     html += '<section class="set"><h3>النسخ الاحتياطي</h3>' +
       '<div class="opts"><button class="opt" id="bkExport">تصدير نسخة</button>' +
@@ -656,6 +677,13 @@
     app.innerHTML = v.html;
     tabs.style.display = 'none';
     ctx = { kind: kind, n: n };
+    try {
+      var _d = new Date();
+      var _k = _d.getFullYear() + '-' + (_d.getMonth() + 1) + '-' + _d.getDate();
+      st.days = st.days || {};
+      st.days[_k] = (st.days[_k] || 0) + 1;
+      set('days', st.days);
+    } catch (e) {}
     if (kind === 'p') { fitMushaf(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMushaf); }
 
     if (focusA) {
