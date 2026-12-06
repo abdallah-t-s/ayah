@@ -78,6 +78,12 @@ const routes = [
   ['topic', '#/topic'],
   ['hifz', '#/hifz'],
   ['themes', '#/themes'],
+  ['themes-map', '#/themes-map'],
+  ['assistant', '#/assistant'],
+  ['kids', '#/kids'],
+  ['kids-surah', '#/kids/112'],
+  ['tajweed', '#/tajweed'],
+  ['tajweed-lesson', '#/tajweed/noon'],
   ['marks', '#/marks'],
   ['settings', '#/settings'],
   ['about', '#/about']
