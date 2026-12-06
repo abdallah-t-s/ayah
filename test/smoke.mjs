@@ -79,11 +79,17 @@ check('topic-results', /آية/.test(topicCount), topicCount);
 await ev(`location.hash='#/s/2/255'`); await wait(1200);
 await ev(`document.getElementById('a2_255').click()`); await wait(500);
 const sheetBtns = await ev(`[...document.querySelectorAll('.sh-b .sb')].map(b=>b.getAttribute('data-act')).join(',')`);
-check('sheet-buttons', sheetBtns.includes('tafsir') && sheetBtns.includes('sim') && sheetBtns.includes('note'), sheetBtns);
+check('sheet-buttons', sheetBtns.includes('tafsir') && sheetBtns.includes('sim') && sheetBtns.includes('note') && sheetBtns.includes('img'), sheetBtns);
 await ev(`document.querySelector('.sh-b .sb[data-act=tafsir]').click()`); await wait(2500);
 const tafsirLen = await ev(`(document.getElementById('tfBody')||{}).textContent.length`);
 check('tafsir-text', tafsirLen > 50, 'len=' + tafsirLen);
-await ev(`document.querySelector('.sh-b .sb[data-act=sim]') && 0`);
+
+// صورة الآية (إعادة فتح الشيت لأن بانل التفسير بيستبدل المحتوى)
+await ev(`document.getElementById('sheet').classList.remove('on')`); await wait(300);
+await ev(`document.getElementById('a2_255').click()`); await wait(600);
+await ev(`document.querySelector('.sh-b .sb[data-act=img]').click()`); await wait(2500);
+const imgW = await ev(`(document.querySelector('#imgWrap img')||{}).naturalWidth || 0`);
+check('share-image', imgW === 1080, 'width=' + imgW);
 
 // hifz plan + quiz
 await ev(`document.querySelector('.sh-b') && (document.getElementById('sheet').classList.remove('on'), 1)`); await wait(300);
