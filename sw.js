@@ -1,5 +1,5 @@
 /* خدمة العمل بدون إنترنت */
-var V = 'ayah-v8';
+var V = 'ayah-v9';
 var ASSETS = [
   './', './index.html', './app.css', './app.js', './font.js',
   './quran-a.js', './quran-b.js', './quran-c.js', './quran-d.js', './quran-e.js', './quran-f.js', './quran-g.js', './quran.js', './quran-layout.js',
@@ -22,6 +22,13 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(caches.match('./index.html').then(function (r) { return r || fetch(req); }));
+    return;
+  }
+  if (/\.(?:html|css|js)$/.test(url.pathname)) {
+    e.respondWith(fetch(req).then(function (res) {
+      if (res && res.ok) { var c = res.clone(); caches.open(V).then(function (cc) { cc.put(req, c); }); }
+      return res;
+    }).catch(function () { return caches.match(req); }));
     return;
   }
   e.respondWith(caches.match(req).then(function (hit) {
