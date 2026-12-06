@@ -344,6 +344,43 @@
     var q = ((r - 1) % 4) + 1;
     return RUB_ORD[q - 1] + ' الحزب ' + num(Math.ceil(r / 4));
   }
+  // ---------- أحكام التجويد (تلوين من نص موسوم منشور) ----------
+  var TJ_AR = { ghunnah: 'غنة', ham_wasl: 'همزة وصل', idgham_ghunnah: 'إدغام بغنة', idgham_mutajanisayn: 'إدغام متجانسين',
+    idgham_mutaqaribayn: 'إدغام متقاربين', idgham_shafawi: 'إدغام شفتوي', idgham_wo_ghunnah: 'إدغام بغير غنة',
+    ikhafa: 'إخفاء', ikhafa_shafawi: 'إخفاء شفتوي', iqlab: 'إقلاب', laam_shamsiyah: 'لام شمسية',
+    madda_necessary: 'مد لازم', madda_normal: 'مد طبيعي', madda_obligatory: 'مد واجب', madda_permissible: 'مد جائز',
+    qalaqah: 'قلقلة', slnt: 'سكت' };
+  function tjOn() { return !!(st.taj && window.TJ_TEXT); }
+  function tjLoad(cb) {
+    if (window.TJ_TEXT) { cb(); return; }
+    var sc = document.createElement('script');
+    sc.src = './quran-tajweed-text.js';
+    sc.onload = function () { cb(); };
+    sc.onerror = function () { toast('تعذّر تحميل بيانات الأحكام'); };
+    document.head.appendChild(sc);
+  }
+  function tjWord(s, a, w, idx) {
+    var T = window.TJ_TEXT;
+    if (!T) return esc(w);
+    var entry = T[s + ':' + a];
+    if (!entry || !entry[idx]) return esc(w);
+    var segs = entry[idx], out = '', pos = 0;
+    for (var i = 0; i < segs.length; i++) {
+      var b = segs[i][1], e = segs[i][2];
+      if (b > pos) out += esc(w.slice(pos, b));
+      out += '<span class="tj t' + segs[i][0] + '">' + esc(w.slice(b, e)) + '</span>';
+      pos = e;
+    }
+    if (pos < w.length) out += esc(w.slice(pos));
+    return out;
+  }
+  function tjLegend() {
+    var C = window.TJ_CLASSES || [];
+    return '<div class="ms-lg"><b>مفتاح الأحكام</b><div class="ms-lg-w">' + C.map(function (c, i) {
+      return '<span class="ms-lg-i"><i class="tj t' + i + '">◉</i>' + (TJ_AR[c] || c) + '</span>';
+    }).join('') + '</div><div class="ms-lg-n">التفخيم والترقيق مش مغطى: مفيش وسم ليهم في المصدر المنشور، ومش بنشتق قواعد من عندنا. المصدر: quran.com — وسم uthmani_tajweed. التلوين متاح في ٦٠٣٨ آية من ٦٢٣٦؛ الآيات اللي النص المنشور مش متطابق فيها مع نص تنزيل كلمة بكلمة بتفضل من غير تلوين.</div></div>';
+  }
+
   function mushafPage(p) {
     var meta = (window.QURAN_LAYOUT || {})[p];
     if (!meta || !meta[2] || !meta[2].length) return null;
@@ -353,7 +390,7 @@
     for (var i = 0; i < refs.length; i++) {
       var r = refs[i], ws = splitWords(disp(r.s, r.a));
       if (r.a === 1) starts.push(r.s);
-      for (var j = 0; j < ws.length; j++) words.push({ s: r.s, a: r.a, w: ws[j], last: j === ws.length - 1 });
+      for (var j = 0; j < ws.length; j++) words.push({ s: r.s, a: r.a, w: ws[j], i: j, last: j === ws.length - 1 });
     }
     var sum = 0, maxLine = 0, byLine = {};
     for (var k = 0; k < lay.length; k++) { sum += lay[k][1]; if (lay[k][0] > maxLine) maxLine = lay[k][0]; byLine[lay[k][0]] = lay[k][1]; }
@@ -372,7 +409,7 @@
         var n = byLine[ln], parts = [];
         for (var t = 0; t < n; t++) {
           var wd = words[wi++];
-          parts.push('<span class="mw">' + esc(wd.w) + (wd.last
+          parts.push('<span class="mw">' + (tjOn() ? tjWord(wd.s, wd.a, wd.w, wd.i) : esc(wd.w)) + (wd.last
             ? '<span class="num ms-n" id="a' + wd.s + '_' + wd.a + '" data-s="' + wd.s + '" data-a="' + wd.a + '"><i>' + num(wd.a) + '</i></span>'
             : '') + '</span>');
         }
@@ -382,7 +419,7 @@
         if (starts.length > si) html += headLine(starts[si++]);
       }
     }
-    return html + '</div><div class="ms-ft"><span class="ms-pn">' + num(p) + '</span></div></div></div>';
+    return html + '</div><div class="ms-ft"><span class="ms-pn">' + num(p) + '</span></div>' + (tjOn() ? tjLegend() : '') + '</div></div>';
   }
   function headLine(s) {
     return '<div class="ms-l hdr"><span class="shname">سورة ' + esc(SURAHS[s - 1].name) + '</span></div>' +
@@ -686,6 +723,7 @@
       '<a class="back" href="#/">→</a>' +
       '<div class="rtitle"><b>' + title + '</b><i>' + sub + '</i></div>' +
       '<button class="mode" id="modeBtn">' + (kind === 'p' ? 'سورة' : 'صفحة') + '</button>' +
+      (kind === 'p' ? '<button class="mode' + (st.taj ? ' on' : '') + '" id="tjBtn" aria-label="أحكام التجويد">الأحكام</button>' : '') +
       (kind === 'p' ? '' : '<button class="mode fbtn" id="focusBtn" title="وضع التركيز" aria-label="وضع التركيز">⌖</button>') +
       '</div>';
 
@@ -1713,6 +1751,15 @@
         document.fonts.ready.then(function () { setTimeout(doFocus, 30); });
       }
     }
+
+    var tjb = document.getElementById('tjBtn');
+    if (tjb) tjb.onclick = function () {
+      if (st.taj) { st.taj = 0; set('taj', 0); route(); return; }
+      st.taj = 1; set('taj', 1);
+      if (window.TJ_TEXT) { route(); return; }
+      tjb.textContent = 'بيحمّل…';
+      tjLoad(function () { route(); });
+    };
 
     document.getElementById('modeBtn').onclick = function () {
       if (kind === 'p') {
