@@ -91,18 +91,31 @@
     ['Husary_128kbps', 'محمود خليل الحصري'],
     ['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي']
   ];
-  var TAFSIRS = [
-    ['ar-tafsir-muyassar', 'الميسر'],
-    ['ar-tafsir-al-mukhtasar', 'المختصر'],
-    ['ar-tafsir-as-saadi', 'السعدي'],
-    ['ar-tafsir-al-jalalayn', 'الجلالين'],
-    ['ar-tafsir-ibn-kathir', 'ابن كثير']
+  var SOURCES = [
+    { id: 'ar-tafsir-muyassar', label: 'الميسر', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-mukhtasar', label: 'المختصر', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-as-saadi', label: 'السعدي', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-jalalayn', label: 'الجلالين', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-ibn-kathir', label: 'ابن كثير', api: 'spa', grp: 'tf' },
+    { id: 'al-muyassar-fi-al-gharib', label: 'غريب الكلمات', api: 'spa', grp: 'tf' },
+    { id: 'eng-abdelhaleem', label: 'عبد الحليم', api: 'faw', grp: 'tr' },
+    { id: 'eng-abdullahyusufal', label: 'يوسف علي', api: 'faw', grp: 'tr' }
   ];
-  function tafsirSurahUrl(ed, s) {
-    return 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/' + ed + '/' + s + '.json';
+  function srcOf(id) {
+    for (var i = 0; i < SOURCES.length; i++) if (SOURCES[i].id === id) return SOURCES[i];
+    return SOURCES[0];
   }
   function tafsirUrl(ed, s, a) {
     return 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/' + ed + '/' + s + '/' + a + '.json';
+  }
+  function tafsirSurahUrl(ed, s) {
+    return 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/' + ed + '/' + s + '.json';
+  }
+  function trUrl(ed, s, a) {
+    return 'https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/' + ed + '/' + s + '/' + a + '.json';
+  }
+  function trSurahUrl(ed, s) {
+    return 'https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/' + ed + '/' + s + '.json';
   }
   function pad3(n) { return ('00' + n).slice(-3); }
   function audioUrl(s, a) {
@@ -1021,34 +1034,41 @@
   }
 
   // ---------- بطاقة الآية ----------
-  // ---------- التفسير ----------
+  // ---------- التفسير والترجمة ----------
   function tfKey(ed, s, a) { return 'tafsir:' + ed + ':' + s + ':' + a; }
   function tfSurahKey(ed, s) { return 'tafsirS:' + ed + ':' + s; }
 
   function openTafsir(s, a) {
     var ed = st.tafsir || 'ar-tafsir-muyassar';
-    if (!TAFSIRS.some(function (t) { return t[0] === ed; })) ed = 'ar-tafsir-muyassar';
+    if (!SOURCES.some(function (t) { return t.id === ed; })) ed = 'ar-tafsir-muyassar';
+    var cur = srcOf(ed);
+    var body = null, dl = null, suKey = tfSurahKey(ed, s), name = SURAHS[s - 1].name;
+
+    function chips(grp, title) {
+      var list = SOURCES.filter(function (t) { return t.grp === grp; });
+      return '<div class="tf-grp"><i>' + title + '</i><div class="opts tf-opts">' + list.map(function (t) {
+        return '<button class="opt' + (ed === t.id ? ' on' : '') + '" data-ed="' + t.id + '">' + t.label + '</button>';
+      }).join('') + '</div></div>';
+    }
+
     sheet.innerHTML = '<div class="sheet-in tall">' +
       '<div class="sh-grab"></div>' +
-      '<div class="sh-h"><b>تفسير · سورة ' + esc(SURAHS[s - 1].name) + '</b><span>آية ' + num(a) + '</span></div>' +
-      '<div class="opts tf-opts">' + TAFSIRS.map(function (t) {
-        return '<button class="opt' + (ed === t[0] ? ' on' : '') + '" data-ed="' + t[0] + '">' + t[1] + '</button>';
-      }).join('') + '</div>' +
-      '<div class="tf-bar"><button class="tf-dl" id="tfDl">⤓ تفسير السورة</button></div>' +
-      '<div class="tf-body" id="tfBody">بيحمّل…</div>' +
-      '<div class="tf-src">المصدر: spa5k/tafsir_api (رخصة MIT) عبر jsDelivr · أول فتحة تحتاج إنترنت وبعدها محفوظ على الجهاز</div>' +
+      '<div class="sh-h"><b>' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' · سورة ' + esc(name) + '</b><span>آية ' + num(a) + '</span></div>' +
+      chips('tf', 'تفسير') + chips('tr', 'ترجمة إنجليزية') +
+      '<div class="tf-bar"><button class="tf-dl" id="tfDl">⤓ ' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' السورة</button></div>' +
+      '<div class="tf-body' + (cur.grp === 'tr' ? ' ltr' : '') + '" id="tfBody">بيحمّل…</div>' +
+      '<div class="tf-src">' + (cur.grp === 'tr'
+        ? 'المصدر: fawazahmed0/quran-api (Unlicense · ملك عام) عبر jsDelivr'
+        : 'المصدر: spa5k/tafsir_api (رخصة MIT) عبر jsDelivr') +
+      ' · أول فتحة تحتاج إنترنت وبعدها محفوظ على الجهاز</div>' +
       '</div>';
     sheet.classList.add('on');
-
-    var body = document.getElementById('tfBody');
-    var dl = document.getElementById('tfDl');
-    var suKey = tfSurahKey(ed, s);
-    var name = SURAHS[s - 1].name;
+    body = document.getElementById('tfBody');
+    dl = document.getElementById('tfDl');
 
     function paintDl(have) {
-      dl.textContent = have ? '✓ تفسير السورة محفوظ' : '⤓ تفسير السورة';
+      dl.textContent = (have ? '✓ ' : '⤓ ') + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' السورة' + (have ? ' محفوظة' : '');
       dl.classList.toggle('on', !!have);
-      dl.setAttribute('title', have ? 'محفوظ على الجهاز — اضغط للحذف' : 'تنزيل تفسير السورة كلها للاستخدام دون إنترنت');
     }
     function show(txt) { body.textContent = txt; }
 
@@ -1057,57 +1077,63 @@
     dl.addEventListener('click', function () {
       idbGet(suKey).then(function (su) {
         if (su && su.map) {
-          if (!confirm('حذف تفسير سورة ' + name + ' (' + TAFSIRS.filter(function (t) { return t[0] === ed; })[0][1] + ') من الجهاز؟')) return;
-          idbDel([suKey]).then(function () { paintDl(false); toast('اتحذف تفسير السورة'); });
+          if (!confirm('حذف ' + cur.label + ' لسورة ' + name + ' من الجهاز؟')) return;
+          idbDel([suKey]).then(function () { paintDl(false); toast('اتحذف من الجهاز'); });
           return;
         }
-        if (!confirm('تنزيل تفسير سورة ' + name + ' كاملة (' + TAFSIRS.filter(function (t) { return t[0] === ed; })[0][1] + ') للاستخدام دون إنترنت؟')) return;
+        if (!confirm('تنزيل ' + cur.label + ' لسورة ' + name + ' كاملة للاستخدام دون إنترنت؟')) return;
         dl.disabled = true; dl.textContent = 'بيحمّل…';
-        fetch(tafsirSurahUrl(ed, s)).then(function (r) {
+        var url = cur.api === 'faw' ? trSurahUrl(cur.id, s) : tafsirSurahUrl(cur.id, s);
+        fetch(url).then(function (r) {
           if (!r.ok) throw new Error('http');
           return r.json();
-        }).then(function (arr) {
-          var map = {};
-          (arr || []).forEach(function (x) { if (x && x.ayah && x.text) map[x.ayah] = String(x.text); });
-          if (!Object.keys(map).length) throw new Error('empty');
+        }).then(function (j) {
+          var map = {}, n = 0;
+          if (cur.api === 'faw') {
+            (j.chapter || []).forEach(function (x) { if (x && x.verse && x.text) { map[x.verse] = String(x.text); n++; } });
+          } else {
+            (j || []).forEach(function (x) { if (x && x.ayah && x.text) { map[x.ayah] = String(x.text); n++; } });
+          }
+          if (!n) throw new Error('empty');
           return idbPut(suKey, { map: map }).then(function () {
             paintDl(true); dl.disabled = false;
-            toast('اتحفظ تفسير السورة (' + num(Object.keys(map).length) + ' آية)');
-            var cur = body.getAttribute('data-ayah');
+            toast('اتحفظ (' + num(n) + ' آية)');
             if (map[a]) show(map[a]);
           });
         }).catch(function () {
           dl.disabled = false; paintDl(false);
-          toast('تعذّر تنزيل التفسير — جرّب تاني');
+          toast('تعذّر التنزيل — جرّب تاني');
         });
       });
     });
 
-    var opts = sheet.querySelector('.tf-opts');
-    if (opts) opts.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-ed]');
-      if (!b) return;
-      st.tafsir = b.getAttribute('data-ed'); set('tafsir', st.tafsir);
-      openTafsir(s, a);
+    var opts = sheet.querySelectorAll('.tf-opts');
+    Array.prototype.forEach.call(opts, function (row) {
+      row.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-ed]');
+        if (!b) return;
+        st.tafsir = b.getAttribute('data-ed'); set('tafsir', st.tafsir);
+        openTafsir(s, a);
+      });
     });
 
-    body.setAttribute('data-ayah', a);
     idbGet(tfKey(ed, s, a)).then(function (hit) {
       if (hit && hit.text) return hit.text;
       return idbGet(suKey).then(function (su) {
         if (su && su.map && su.map[a]) return su.map[a];
-        return fetch(tafsirUrl(ed, s, a)).then(function (r) {
+        var url = cur.api === 'faw' ? trUrl(cur.id, s, a) : tafsirUrl(cur.id, s, a);
+        return fetch(url).then(function (r) {
           if (!r.ok) throw new Error('http');
           return r.json();
         }).then(function (j) {
           var txt = (j && j.text) ? String(j.text) : '';
-          if (!txt) return 'لا يوجد تفسير لهذه الآية في هذا المصدر.';
+          if (!txt) return 'لا يوجد نص لهذه الآية في هذا المصدر.';
           idbPut(tfKey(ed, s, a), { text: txt });
           return txt;
         });
       });
     }).then(function (txt) { show(txt); })
-      .catch(function () { show('تعذّر تحميل التفسير — محتاج إنترنت أول مرة.'); });
+      .catch(function () { show('تعذّر التحميل — محتاج إنترنت أول مرة.'); });
   }
 
   function openSheet(s, a) {
