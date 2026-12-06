@@ -417,7 +417,7 @@
       b.classList.add(ok ? 'ok' : 'no');
       if (!ok) { var g = box.querySelector('.kq-opt[data-r="1"]'); if (g) g.classList.add('ok'); }
       var sc = document.getElementById('kqScore');
-      if (sc) sc.innerHTML = ok ? '<b class="kq-ok">صح! 👏</b> <button class="kq-next" id="kNext">آية تانية</button>' : '<b class="kq-no">غلط — الصح ملوّن بالأخضر</b> <button class="kq-next" id="kNext">آية تانية</button>';
+      if (sc) sc.innerHTML = ok ? '<b class="kq-ok">صح!</b> <button class="kq-next" id="kNext">آية تانية</button>' : '<b class="kq-no">غلط — الصح ملوّن بالأخضر</b> <button class="kq-next" id="kNext">آية تانية</button>';
       var nb = document.getElementById('kNext');
       if (nb) nb.addEventListener('click', newQuestion);
     });
