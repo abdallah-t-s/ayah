@@ -80,7 +80,8 @@
     days: get('days', {}),
     focus: get('focus', false),
     reciter: get('reciter', 'Alafasy_128kbps'),
-    repeat: get('repeat', false)
+    repeat: get('repeat', false),
+    tafsir: get('tafsir', 'ar-tafsir-muyassar')
   };
   var SIZES = [1.55, 1.8, 2.05, 2.35, 2.7];
   var LINES = [1.85, 2.15, 2.5];
@@ -90,6 +91,13 @@
     ['Husary_128kbps', 'محمود خليل الحصري'],
     ['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي']
   ];
+  var TAFSIRS = [
+    ['ar-tafsir-muyassar', 'الميسر'],
+    ['ar-tafsir-al-jalalayn', 'الجلالين']
+  ];
+  function tafsirUrl(ed, s, a) {
+    return 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/' + ed + '/' + s + '/' + a + '.json';
+  }
   function pad3(n) { return ('00' + n).slice(-3); }
   function audioUrl(s, a) {
     return 'https://everyayah.com/data/' + st.reciter + '/' + pad3(s) + pad3(a) + '.mp3';
@@ -461,8 +469,8 @@
     var rows = [
       ['١', 'التأسيس', 'منفذ', 'الهوية، بنية البيانات، أساسيات PWA، وتخزين محلي كامل مع تصدير واستيراد نسخة احتياطية بدل الحسابات.'],
       ['٢', 'المصحف', 'منفذ', 'النص العثماني الموثق، ٦٠٤ صفحات، السور والأجزاء والأحزاب، الانتقال المباشر، البحث، آخر موضع، العمل بدون إنترنت.'],
-      ['٣', 'الاستماع', 'لم يبدأ', 'يُبنى على ملفات تلاوة حرة الترخيص تُنزَّل على الجهاز.'],
-      ['٤', 'التفسير والتعلم', 'لم يبدأ', 'يُبنى على نصوص تفسير وترجمة حرة الترخيص تُحفظ على الجهاز.'],
+      ['٣', 'الاستماع', 'منفذ', 'مشغل بالآية: تشغيل ووقف، الآية السابقة والتالية، تكرار الآية، سرعة، أربع تلاوات، شريط تقدم مع سحب، وتنزيل السورة على الجهاز للاستماع بدون إنترنت.'],
+      ['٤', 'التفسير', 'جزئي', 'تفسير الميسر والجلالين لكل آية عند الطلب، ويتحفظ على الجهاز بعد أول فتح. لسه ناقص: تنزيل تفسير سورة كاملة مرة واحدة، والترجمة.'],
       ['٥', 'الحفظ والتدبر', 'لم يبدأ', ''],
       ['٦', 'التجربة المتقدمة', 'لم يبدأ', 'بحث محلي في النص والمصادر بدل المساعد السحابي، وتذكيرات محلية، وتسجيل صوتي محلي.'],
       ['٧', 'الجودة والإطلاق', 'جاري', 'اختبارات النص والتنقل والعمل بدون إنترنت.']
@@ -483,7 +491,11 @@
       '<p>الصوت بيتحمّل وقت التشغيل من everyayah.com (أرشيف تلاوات منشور)، مفيش أي ملف صوت جوه التطبيق.</p>' +
       '<p class="src">everyayah.com<br><a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a></p>' +
       '<p class="dim">التلاوات المتاحة: العفاسي، عبد الباسط (مرتل)، الحصري، المنشاوي. الاستماع يحتاج اتصال بالإنترنت، وباقي التطبيق يشتغل أوفلاين.</p>' +
-      '<p class="dim">الخط: Noto Naskh Arabic (رخصة SIL Open Font License 1.1) — من Google Noto، مضمَّن داخل التطبيق ليعمل دون إنترنت.</p>';
+      '<p class="dim">الخط: Noto Naskh Arabic (رخصة SIL Open Font License 1.1) — من Google Noto، مضمَّن داخل التطبيق ليعمل دون إنترنت.</p>' +
+      '<h3 class="ah">التفسير</h3>' +
+      '<p>نصوص التفسير بتتحمّل عند الطلب من مستودع مفتوح، وبتتحفظ على الجهاز بعد أول فتح للآية.</p>' +
+      '<p class="src">spa5k/tafsir_api — MIT License<br><a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener">github.com/spa5k/tafsir_api</a></p>' +
+      '<p class="dim">الطبعات: تفسير الميسر، وتفسير الجلالين. التحميل عبر jsDelivr.</p>';
 
     html += '<h3 class="ah">حالة المراحل</h3><div class="phases">';
     rows.forEach(function (r) {
@@ -1003,6 +1015,44 @@
   }
 
   // ---------- بطاقة الآية ----------
+  // ---------- التفسير ----------
+  function openTafsir(s, a) {
+    var ed = st.tafsir || 'ar-tafsir-muyassar';
+    sheet.innerHTML = '<div class="sheet-in tall">' +
+      '<div class="sh-grab"></div>' +
+      '<div class="sh-h"><b>تفسير · سورة ' + esc(SURAHS[s - 1].name) + '</b><span>آية ' + num(a) + '</span></div>' +
+      '<div class="opts tf-opts">' + TAFSIRS.map(function (t) {
+        return '<button class="opt' + (ed === t[0] ? ' on' : '') + '" data-ed="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="tf-body" id="tfBody">بيحمّل…</div>' +
+      '<div class="tf-src">المصدر: spa5k/tafsir_api (رخصة MIT) عبر jsDelivr · أول فتحة تحتاج إنترنت وبعدها محفوظ على الجهاز</div>' +
+      '</div>';
+    sheet.classList.add('on');
+    var opts = sheet.querySelector('.tf-opts');
+    if (opts) opts.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-ed]');
+      if (!b) return;
+      st.tafsir = b.getAttribute('data-ed'); set('tafsir', st.tafsir);
+      openTafsir(s, a);
+    });
+    var body = document.getElementById('tfBody');
+    var key = 'tafsir:' + ed + ':' + s + ':' + a;
+    idbGet(key).then(function (hit) {
+      if (hit && hit.text) { body.textContent = hit.text; return; }
+      fetch(tafsirUrl(ed, s, a)).then(function (r) {
+        if (!r.ok) throw new Error('http');
+        return r.json();
+      }).then(function (j) {
+        var txt = (j && j.text) ? String(j.text) : '';
+        if (!txt) { body.textContent = 'لا يوجد تفسير لهذه الآية في هذا المصدر.'; return; }
+        body.textContent = txt;
+        idbPut(key, { text: txt });
+      }).catch(function () {
+        body.textContent = 'تعذّر تحميل التفسير — محتاج إنترنت أول مرة.';
+      });
+    });
+  }
+
   function openSheet(s, a) {
     var marked = isMarked(s, a);
     sheet.innerHTML = '<div class="sheet-in">' +
@@ -1012,6 +1062,7 @@
       '<div class="sh-b">' +
       '<button class="sb" data-act="mark">' + (marked ? '✕ إزالة العلامة' : '⌑ علامة') + '</button>' +
       '<button class="sb" data-act="copy">⧉ نسخ</button>' +
+      '<button class="sb" data-act="tafsir">📖 تفسير</button>' +
       '<button class="sb" data-act="page">▤ الصفحة</button>' +
       '</div></div>';
     sheet.classList.add('on');
@@ -1036,6 +1087,8 @@
           document.body.removeChild(ta);
         }
         closeSheet();
+      } else if (act === 'tafsir') {
+        openTafsir(s, a);
       } else if (act === 'page') {
         closeSheet();
         go('#/p/' + pageOf(s, a));
