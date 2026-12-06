@@ -361,6 +361,99 @@
       (s !== 1 && s !== 9 ? '<span class="sbism">' + esc(BASM) + '</span>' : '') + '</div>';
   }
 
+  // ---------- أكاديمية التجويد ----------
+  function tjExample(e) {
+    if (!e || !e.seg) return '';
+    var ay = disp(e.s, e.a);
+    var i = ay.indexOf(e.seg);
+    var body = i < 0 ? esc(e.seg) : esc(ay.slice(0, i)) + '<mark>' + esc(e.seg) + '</mark>' + esc(ay.slice(i + e.seg.length));
+    return '<span class="tj-ay">' + body + '</span><span class="tj-ref">' + esc(SURAHS[e.s - 1].name) + ' · آية ' + num(e.a) + '</span>';
+  }
+
+  function tajweedList() {
+    var T = window.TAJWEED;
+    if (!T) return '<div class="empty">المحتوى بيتحمّل…</div>';
+    var html = '<div class="rbar"><a class="back" href="#/">→</a><div class="rtitle"><b>أكاديمية التجويد</b><i>أحكام التلاوة بالأمثلة</i></div></div>';
+    html += '<div class="setwrap"><section class="set"><div class="szlbl">شرح مبسّط لأحكام التجويد، وكل مثال من نص المصحف نفسه ومتحقَّق من الآية. اضغط أي مثال تفتحه في القارئ وتسمعه. مفيش تقييم آلي للتلاوة ولا ادعاء إجازة.</div></section></div>';
+    html += '<div class="grid">';
+    T.lessons.forEach(function (l) {
+      html += '<a class="card" href="#/tajweed/' + l.id + '">' +
+        '<span class="c-t">' + esc(l.title) + '</span>' +
+        '<span class="c-m">' + num(l.rules.length) + ' حكم</span></a>';
+    });
+    html += '</div><div class="tf-src">' + esc(T.source) + '</div>';
+    return html;
+  }
+
+  function tajweedQuiz(L) {
+    var T = window.TAJWEED, pool = [];
+    T.lessons.forEach(function (l) { l.rules.forEach(function (r) { if (r.ex.length) pool.push(r); }); });
+    var qs = [];
+    L.rules.forEach(function (r) {
+      if (!r.ex.length) return;
+      var others = pool.filter(function (x) { return x.name !== r.name; });
+      var opts = [r.name];
+      for (var i = 0; i < 3 && others.length; i++) opts.push(others.splice(Math.floor(Math.random() * others.length), 1)[0].name);
+      opts.sort();
+      qs.push({ q: r.ex[0].seg, right: r.name, opts: opts });
+    });
+    if (!qs.length) return '';
+    var html = '<section class="tj-quiz"><h3 class="ah">تدريب</h3>';
+    qs.forEach(function (x, i) {
+      html += '<div class="tj-q" data-i="' + i + '"><div class="tj-qq">' + num(i + 1) + '. ما الحكم في «' + esc(x.q) + '»؟</div>';
+      x.opts.forEach(function (o) {
+        html += '<button class="tj-opt" data-right="' + (o === x.right ? '1' : '0') + '">' + esc(o) + '</button>';
+      });
+      html += '</div>';
+    });
+    html += '<div class="tj-score" id="tjScore"></div></section>';
+    return html;
+  }
+
+  function bindTajweedQuiz() {
+    var box = document.querySelector('.tj-quiz');
+    if (!box) return;
+    var answered = {}, right = 0, total = box.querySelectorAll('.tj-q').length;
+    box.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('.tj-opt') : null;
+      if (!b) return;
+      var q = b.closest('.tj-q');
+      if (!q || answered[q.getAttribute('data-i')]) return;
+      answered[q.getAttribute('data-i')] = 1;
+      var ok = b.getAttribute('data-right') === '1';
+      if (ok) right++;
+      b.classList.add(ok ? 'ok' : 'no');
+      if (!ok) {
+        var good = q.querySelector('.tj-opt[data-right="1"]');
+        if (good) good.classList.add('ok');
+      }
+      var sc = document.getElementById('tjScore');
+      var done = Object.keys(answered).length;
+      if (sc) sc.textContent = done === total ? ('خلّصت ' + num(right) + ' من ' + num(total) + '. النتيجة على جهازك بس ومش محفوظة.') : ('جاوبت ' + num(done) + ' من ' + num(total));
+    });
+  }
+
+  function tajweedLesson(id) {
+    var T = window.TAJWEED, L = null;
+    if (!T) return '<div class="empty">المحتوى بيتحمّل…</div>';
+    T.lessons.forEach(function (x) { if (x.id === id) L = x; });
+    if (!L) return '<div class="empty">الدرس مش موجود.</div>';
+    var html = '<div class="rbar"><a class="back" href="#/tajweed">→</a><div class="rtitle"><b>' + esc(L.title) + '</b><i>أكاديمية التجويد</i></div></div>';
+    html += '<article class="page"><p class="tj-intro">' + esc(L.intro) + '</p>';
+    L.rules.forEach(function (r) {
+      html += '<section class="tj-rule"><h3 class="ah">' + esc(r.name) + '</h3>' +
+        '<div class="tj-l"><span>الحروف</span><b>' + esc(r.letters) + '</b></div>' +
+        '<p class="tj-how">' + esc(r.how) + '</p>';
+      r.ex.forEach(function (e) {
+        html += '<a class="tj-ex" href="#/s/' + e.s + '/' + e.a + '">' + tjExample(e) + '</a>';
+      });
+      if (!r.ex.length) html += '<div class="tj-ex none">مفيش مثال منفصل هنا.</div>';
+      html += '</section>';
+    });
+    html += '</article>' + tajweedQuiz(L);
+    return html;
+  }
+
   function readerView(kind, n, focusA) {
     var refs, title, sub, back;
     if (kind === 's') {
@@ -951,7 +1044,8 @@
     });
     if (!any) html += '<div class="empty">مفيش سورة بالاسم ده.</div>';
     html += '</div>';
-    html += '<div class="setwrap"><section class="set"><a class="bigbtn" href="#/themes-map" style="text-align:center;text-decoration:none">خريطة الموضوعات</a></section></div>';
+    html += '<div class="setwrap"><section class="set"><a class="bigbtn" href="#/themes-map" style="text-align:center;text-decoration:none">خريطة الموضوعات</a>' +
+      '<a class="bigbtn" href="#/tajweed" style="text-align:center;text-decoration:none;margin-top:8px">أكاديمية التجويد</a></section></div>';
     return html;
   }
 
@@ -1311,6 +1405,19 @@
       tabs.style.display = '';
       setTab('hifz');
       bindTopicMap();
+      return;
+    }
+    if (h === '/tajweed') {
+      app.innerHTML = tajweedList();
+      tabs.style.display = '';
+      setTab('hifz');
+      return;
+    }
+    if ((m = h.match(/^\/tajweed\/(.+)$/))) {
+      app.innerHTML = tajweedLesson(m[1]);
+      tabs.style.display = '';
+      setTab('hifz');
+      bindTajweedQuiz();
       return;
     }
     if (h === '/themes') {
