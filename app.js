@@ -27,10 +27,29 @@
   // نفصلها للعرض فقط، ونترك ملف النص كما هو حرفيًا.
   var BASM = SURAHS[0].ayahs[0];
   var SPLIT = 0, SPLIT_FAIL = 0;
+  var MSKIP = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u0653-\u0655]/g;
+  function bnorm(t) {
+    return t.replace(MSKIP, '').replace(/[\u0671\u0623\u0625\u0622\u0672\u0673]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647').replace(/\s+/g, '').trim();
+  }
+  var BASM_N = bnorm(BASM);
   function disp(s, a) {
     var t = ayah(s, a);
-    if (a === 1 && s !== 1 && s !== 9 && t.indexOf(BASM) === 0) return t.slice(BASM.length).replace(/^\s+/, '');
+    if (a !== 1 || s === 1 || s === 9) return t;
+    if (t.indexOf(BASM) === 0) return t.slice(BASM.length).replace(/^\s+/, '');
+    var tk = t.split(/\s+/);
+    if (tk.length > 4 && bnorm(tk.slice(0, 4).join(' ')) === BASM_N) return tk.slice(4).join(' ');
     return t;
+  }
+  // كلمات الآية للعرض: بنتجاهل علامات الوقف اللي بتيجي كلمة لوحدها
+  function splitWords(t) {
+    var toks = t.split(/\s+/), out = [];
+    for (var i = 0; i < toks.length; i++) {
+      if (!toks[i]) continue;
+      if (/^[\u06D6-\u06ED\u06DE\u06E9]+$/.test(toks[i])) continue;
+      out.push(toks[i]);
+    }
+    return out;
   }
   (function checkSplit() {
     for (var k = 2; k <= 114; k++) {
@@ -317,49 +336,105 @@
   }
 
   // ---------- عرض الصفحة المصحفية بسطورها ----------
+  var JUZ_ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+    'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر', 'التاسع عشر', 'العشرون',
+    'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون', 'السادس والعشرون', 'السابع والعشرون', 'الثامن والعشرون', 'التاسع والعشرون', 'الثلاثون'];
+  var RUB_ORD = ['ربع', 'نصف', 'ثلاثة أرباع', 'آخر أرباع'];
+  function rubName(r) {
+    var q = ((r - 1) % 4) + 1;
+    return RUB_ORD[q - 1] + ' الحزب ' + num(Math.ceil(r / 4));
+  }
   function mushafPage(p) {
-    var lay = (window.QURAN_LAYOUT || {})[p];
-    if (!lay || !lay.length) return null;
+    var meta = (window.QURAN_LAYOUT || {})[p];
+    if (!meta || !meta[2] || !meta[2].length) return null;
+    var juz = meta[0], rub = meta[1], lay = meta[2];
     var refs = refsPage(p);
     var words = [], starts = [];
     for (var i = 0; i < refs.length; i++) {
-      var r = refs[i], ws = disp(r.s, r.a).split(' ');
+      var r = refs[i], ws = splitWords(disp(r.s, r.a));
       if (r.a === 1) starts.push(r.s);
       for (var j = 0; j < ws.length; j++) words.push({ s: r.s, a: r.a, w: ws[j], last: j === ws.length - 1 });
     }
-    var sum = 0, maxLine = 0;
-    for (var k = 0; k < lay.length; k++) { sum += lay[k][1]; if (lay[k][0] > maxLine) maxLine = lay[k][0]; }
+    var sum = 0, maxLine = 0, byLine = {};
+    for (var k = 0; k < lay.length; k++) { sum += lay[k][1]; if (lay[k][0] > maxLine) maxLine = lay[k][0]; byLine[lay[k][0]] = lay[k][1]; }
     if (sum !== words.length) return null;
-    var byLine = {};
-    for (var z = 0; z < lay.length; z++) byLine[lay[z][0]] = lay[z][1];
+    var f = refs[0], onPage = [];
+    for (var q = 0; q < refs.length; q++) if (onPage.indexOf(refs[q].s) < 0) onPage.push(refs[q].s);
+    var html = '<div class="ms"><div class="ms-f">' +
+      '<div class="ms-h"><span class="ms-hs">' + onPage.map(function (x) { return 'سورة ' + esc(SURAHS[x - 1].name); }).join(' · ') + '</span>' +
+      '<span class="ms-hj">الجزء ' + JUZ_ORD[juz - 1] + ' · ' + rubName(rub) + '</span></div>' +
+      '<div class="ms-b">';
     var wi = 0, si = 0, inGap = false;
-    var html = '<div class="mushaf">';
-    if (refs[0].a === 1 && byLine[1] != null) {
-      var s0 = starts[si++];
-      html += headLine(s0);
-    }
+    if (f.a === 1 && byLine[1] != null) html += headLine(starts[si++]);
     for (var ln = 1; ln <= maxLine; ln++) {
       if (byLine[ln] != null) {
         inGap = false;
         var n = byLine[ln], parts = [];
         for (var t = 0; t < n; t++) {
           var wd = words[wi++];
-          parts.push('<span class="mw">' + esc(wd.w) + (wd.last ? '<span class="num" id="a' + wd.s + '_' + wd.a + '">' + num(wd.a) + '</span>' : '') + '</span>');
+          parts.push('<span class="mw">' + esc(wd.w) + (wd.last
+            ? '<span class="num ms-n" id="a' + wd.s + '_' + wd.a + '" data-s="' + wd.s + '" data-a="' + wd.a + '"><i>' + num(wd.a) + '</i></span>'
+            : '') + '</span>');
         }
-        html += '<div class="ml' + (ln === maxLine ? ' last' : '') + '">' + parts.join(' ') + '</div>';
+        html += '<div class="ms-l' + (ln === maxLine ? ' last' : '') + '">' + parts.join('') + '</div>';
       } else if (!inGap) {
         inGap = true;
-        html += starts.length > si ? headLine(starts[si++]) : '<div class="ml empty"></div>';
-      } else {
-        html += '<div class="ml empty"></div>';
+        if (starts.length > si) html += headLine(starts[si++]);
       }
     }
-    return html + '</div>';
+    return html + '</div><div class="ms-ft"><span class="ms-pn">' + num(p) + '</span></div></div></div>';
   }
   function headLine(s) {
-    return '<div class="ml hdr"><span class="shname">سورة ' + esc(SURAHS[s - 1].name) + '</span>' +
-      (s !== 1 && s !== 9 ? '<span class="sbism">' + esc(BASM) + '</span>' : '') + '</div>';
+    return '<div class="ms-l hdr"><span class="shname">سورة ' + esc(SURAHS[s - 1].name) + '</span></div>' +
+      (s !== 1 && s !== 9 ? '<div class="ms-l hdr bism"><span class="sbism">' + esc(BASM) + '</span></div>' : '');
   }
+  // مقاس خط واحد لكل صفحات المصحف: بنقيس أطول سطر في المصحف مرة واحدة على عرض الإطار،
+  // وبنحسب الطول على أساس إن الصفحة ١٥ سطر. الحسابين مستقلين عن الصفحة الحالية،
+  // فكل الصفحات بتطلع بنفس الحجم زي المصحف المطبوع، ومفيش سطر بيطلع برة الإطار.
+  function fitMushaf() {
+    var b = document.querySelector('.ms-b');
+    if (!b) return;
+    var avail = b.clientWidth;
+    if (!avail) return;
+    var vh = window.innerHeight || 0;
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;white-space:nowrap;font-size:20px;display:flex';
+    b.appendChild(probe);
+    var worst = 0, cands = window.QURAN_WORST_LINE || [];
+    for (var c = 0; c < cands.length; c++) {
+      probe.innerHTML = cands[c].map(function (w) { return '<span class="mw">' + esc(w) + '</span>'; }).join('');
+      var sum = 0, ch = probe.children;
+      for (var j = 0; j < ch.length; j++) sum += ch[j].getBoundingClientRect().width;
+      if (sum > worst) worst = sum;
+    }
+    b.removeChild(probe);
+    var size = worst ? Math.max(9, Math.min(30, 20 * (avail * 0.94) / worst)) : 20;
+    // قياس صفحة كاملة (١٥ سطر) بحجم تجريبي، عشان الطول يتظبط بنفس الحجم لكل الصفحات
+    var fr0 = document.querySelector('.ms-f');
+    if (fr0) {
+      var top0 = fr0.getBoundingClientRect().top;
+      var availH = vh - top0 - 78;
+      var syn = document.createElement('div');
+      syn.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;width:' + fr0.getBoundingClientRect().width + 'px';
+      var rows = '';
+      for (var r = 0; r < 15; r++) rows += '<div class="ms-l"><span class="mw">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ<span class="num ms-n"><i>١</i></span></span></div>';
+      syn.innerHTML = '<div class="ms-f"><div class="ms-h"><span class="ms-hs">سورة</span><span class="ms-hj">الجزء</span></div>' +
+        '<div class="ms-b" style="font-size:' + size + 'px">' + rows + '</div>' +
+        '<div class="ms-ft"><span class="ms-pn">١</span></div></div>';
+      document.body.appendChild(syn);
+      var synH = syn.getBoundingClientRect().height;
+      document.body.removeChild(syn);
+      if (availH > 240 && synH > availH) size = Math.max(9, size * availH / synH);
+    }
+    st.msize = Math.round(size * 10) / 10;
+    b.style.fontSize = st.msize + 'px';
+  }
+  var _msResize = null;
+  window.addEventListener('resize', function () {
+    if (!document.querySelector('.ms-b')) return;
+    clearTimeout(_msResize);
+    _msResize = setTimeout(fitMushaf, 140);
+  });
 
   // ---------- المساعد ----------
   function tfText(ed, s, a) {
@@ -621,13 +696,13 @@
       html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: false }) + '</div>';
     } else {
       var f = refs[0];
-      if (f.a !== 1) {
+      var narrow = window.innerWidth < 360;
+      var wantPage = st.pmode !== 'text' && window.innerWidth >= 380;
+      var mp = (kind === 'p' && wantPage) ? mushafPage(n) : null;
+      if (!mp && f.a !== 1) {
         html += '<div class="runhead"><span>سورة ' + esc(SURAHS[f.s - 1].name) + '</span>' +
           '<span>الجزء ' + num(juzOf(f.s, f.a)) + '</span></div>';
       }
-      var narrow = window.innerWidth < 360;
-      var wantPage = !narrow && st.pmode !== 'text';
-      var mp = (kind === 'p' && wantPage) ? mushafPage(n) : null;
       if (mp) html += mp;
       else html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: true }) + '</div>';
     }
@@ -635,7 +710,7 @@
 
     html += '<div class="pbar" id="pbar">' +
       '<div class="pprog" id="pprog"><i id="pfill"></i></div>' +
-      (kind === 'p' && !narrow ? '<button class="pb pm" id="pmode" aria-label="تبديل بين عرض الصفحة والنص">' + (mp ? 'نص' : 'صفحة') + '</button>' : '') +
+      (kind === 'p' ? '<button class="pb pm" id="pmode" aria-label="تبديل بين عرض الصفحة والنص">' + (mp ? 'نص' : 'صفحة') + '</button>' : '') +
       '<button class="pb" id="pprev" aria-label="السابق">⏮</button>' +
       '<button class="pb play" id="pplay" aria-label="تشغيل">▶</button>' +
       '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
@@ -755,6 +830,9 @@
       '<li>الأحزاب: ' + num(60) + '</li><li>مواضع السجود: ' + num(D.sajda.length) + '</li>' +
       '</ul>' +
       '<p class="dim">تمت مقارنة كل آية في التطبيق بالملف الأصلي عند البناء: ' + num(TOTAL) + ' آية، صفر اختلاف.</p>' +
+      '<p>تخطيط الصفحات — رقم كل سطر وعدد كلمات السطر في ٦٠٤ صفحة، ورقم الجزء وربع الحزب لكل صفحة — مأخوذ من تخطيط مصحف المدينة المنورة المنشور على quran.com (KFGQPC)، ومطابق له سطرًا بسطر. النص نفسه من تنزيل.</p>' +
+      '<p class="src">quran.com — Quran.com API v4<br><a href="https://api.quran.com" target="_blank" rel="noopener">api.quran.com</a></p>' +
+      '<p class="dim">الفرق عن المصحف المطبوع: الخط هنا Noto Naskh بدل خط المدينة، والمدّات والعلامات زي ما هي في نص تنزيل، ومفيش زخارف هوامش ولا علامات أحزاب مرسومة جوه الصفحة.</p>' +
       '<h3 class="ah">الاستماع</h3>' +
       '<p>الصوت بيتحمّل وقت التشغيل من everyayah.com (أرشيف تلاوات منشور)، مفيش أي ملف صوت جوه التطبيق.</p>' +
       '<p class="src">everyayah.com<br><a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a></p>' +
@@ -1605,32 +1683,6 @@
     });
   }
 
-  function fitMushaf() {
-    var box = document.querySelector('.mushaf');
-    if (!box) return;
-    var lines = box.querySelectorAll('.ml');
-    if (!lines.length) return;
-    var w = box.clientWidth;
-    if (!w) return;
-    var setSize = function (v) { for (var i = 0; i < lines.length; i++) lines[i].style.fontSize = v + 'px'; };
-    var widest = function () {
-      var worst = 0;
-      for (var i = 0; i < lines.length; i++) { var r = lines[i].scrollWidth; if (r > worst) worst = r; }
-      return worst;
-    };
-    // نبدأ من آخر مقاس ظبط (مخزّن) عشان نتقارب في خطوة واحدة على الأغلب
-    var size = Math.min(36, Math.max(13, st.msize || 36));
-    setSize(size);
-    var worst = widest();
-    for (var guard = 0; guard < 5; guard++) {
-      if (worst <= w + 1 || size <= 13) break;
-      size = Math.max(13, size * (w / worst) * 0.995);
-      setSize(size);
-      worst = widest();
-    }
-    if (size > 13) { st.msize = Math.round(size * 10) / 10; set('msize', st.msize); }
-  }
-
   function openReader(kind, n, focusA) {
     var v = readerView(kind, n, focusA);
     app.innerHTML = v.html;
@@ -1677,6 +1729,8 @@
     };
 
     app.querySelector('#page').addEventListener('click', function (e) {
+      var mn = e.target.closest ? e.target.closest('.ms-n') : null;
+      if (mn) { openSheet(+mn.getAttribute('data-s'), +mn.getAttribute('data-a')); return; }
       var el = e.target.closest ? e.target.closest('.aya') : null;
       if (!el) return;
       if (st.focus && !el.classList.contains('cur')) {
