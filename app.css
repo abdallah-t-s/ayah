@@ -381,3 +381,29 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .tf-grp { margin:6px 0 0; }
 .tf-grp > i { display:block; font-family:var(--ui); font-style:normal; font-size:11px; color:var(--muted); margin:0 2px 4px; }
 .tf-body.ltr { direction:ltr; text-align:left; font-family:Georgia, 'Times New Roman', serif; font-size:15px; line-height:1.75; }
+
+/* الحفظ والمراجعة */
+.hifzcard { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 14px; padding:14px 16px; border-radius:18px; background:var(--surface); border:1px solid var(--line); text-decoration:none; color:inherit; }
+.hz-c-t { font-family:var(--ui); font-size:15px; font-weight:600; margin-top:2px; }
+.hz-form label { display:block; font-family:var(--ui); font-size:13px; color:var(--muted); margin:10px 0; }
+.hz-form select, .hz-form input { width:100%; margin-top:6px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); font-family:var(--ui); font-size:15px; }
+.hz-row { display:flex; gap:10px; }
+.hz-row label { flex:1; }
+.bigbtn { display:block; width:100%; margin-top:14px; padding:14px; border-radius:16px; border:none; background:var(--accent); color:#fff; font-family:var(--ui); font-size:16px; font-weight:600; cursor:pointer; }
+.bigbtn.ok { background:var(--accent); }
+.bigbtn.warn { background:var(--surface2); color:var(--ink); border:1px solid var(--line); }
+.hz-prog { margin:10px 0 4px; }
+.hz-bar { height:8px; border-radius:999px; background:var(--surface2); overflow:hidden; }
+.hz-bar i { display:block; height:100%; background:var(--accent); }
+.hz-num { font-family:var(--ui); font-size:13px; color:var(--muted); margin-top:6px; }
+.hz-links { display:flex; gap:10px; margin-top:10px; }
+.hz-links .linkrow { flex:1; text-align:center; background:var(--surface2); border:1px solid var(--line); border-radius:14px; padding:10px; font-family:var(--ui); font-size:13px; color:var(--ink); cursor:pointer; }
+.runwrap { padding:16px 14px 30px; }
+.card2 { background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:20px; }
+.rc-meta { font-family:var(--ui); font-size:13px; color:var(--muted); }
+.rc-hint { font-family:var(--quran); font-size:26px; line-height:2; margin-top:12px; }
+.rc-full { font-family:var(--quran); font-size:26px; line-height:2.1; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
+.rc-actions { margin-top:16px; }
+.note-t { font-family:var(--quran); font-size:19px; line-height:2; margin:8px 0; }
+.note-box { width:100%; min-height:110px; margin-top:10px; padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); font-family:var(--ui); font-size:15px; line-height:1.8; resize:vertical; }
+.rc-actions .linkrow { display:block; width:100%; text-align:center; margin-top:10px; background:var(--surface2); border:1px solid var(--line); border-radius:14px; padding:11px; font-family:var(--ui); font-size:13px; color:var(--ink); cursor:pointer; }
