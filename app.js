@@ -376,7 +376,7 @@
             ? '<span class="num ms-n" id="a' + wd.s + '_' + wd.a + '" data-s="' + wd.s + '" data-a="' + wd.a + '"><i>' + num(wd.a) + '</i></span>'
             : '') + '</span>');
         }
-        html += '<div class="ms-l' + (ln === maxLine ? ' last' : '') + '">' + parts.join('') + '</div>';
+        html += '<div class="ms-l' + (ln === maxLine ? ' last' : '') + '"><span class="ms-i">' + parts.join(' ') + '</span></div>';
       } else if (!inGap) {
         inGap = true;
         if (starts.length > si) html += headLine(starts[si++]);
