@@ -183,6 +183,12 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 }
 .saj { color: var(--gold); font-size: .8em; margin: 0 .12em; }
 
+/* شاشات ضيقة جدًا: من غير justify عشان المسافات بين الكلمات تفضل طبيعية */
+@media (max-width: 359px) {
+  .ayat { text-align: right; text-align-last: right; word-spacing: normal; }
+  .ml { text-align: right; text-align-last: right; }
+}
+
 /* ===== البحث ===== */
 .searchbar { display: flex; gap: 8px; margin: 14px; }
 .searchbar input {
