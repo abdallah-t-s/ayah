@@ -1947,8 +1947,8 @@
   function tfKey(ed, s, a) { return 'tafsir:' + ed + ':' + s + ':' + a; }
   function tfSurahKey(ed, s) { return 'tafsirS:' + ed + ':' + s; }
 
-  function openTafsir(s, a) {
-    var ed = st.tafsir || 'ar-tafsir-muyassar';
+  function openTafsir(s, a, forceEd) {
+    var ed = forceEd || st.tafsir || 'ar-tafsir-muyassar';
     if (!SOURCES.some(function (t) { return t.id === ed; })) ed = 'ar-tafsir-muyassar';
     var cur = srcOf(ed);
     var body = null, dl = null, suKey = tfSurahKey(ed, s), name = SURAHS[s - 1].name;
@@ -1962,7 +1962,7 @@
 
     sheet.innerHTML = '<div class="sheet-in tall">' +
       '<div class="sh-grab"></div>' +
-      '<div class="sh-h"><b>' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' · سورة ' + esc(name) + '</b><span>آية ' + num(a) + '</span></div>' +
+      '<div class="sh-h"><b>' + (ed === 'al-muyassar-fi-al-gharib' ? 'معاني الكلمات' : cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' · سورة ' + esc(name) + '</b><span>آية ' + num(a) + '</span></div>' +
       chips('tf', 'تفسير') + chips('tr', 'ترجمة إنجليزية') +
       '<div class="tf-bar"><button class="tf-dl" id="tfDl">⤓ ' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' السورة</button></div>' +
       '<div class="tf-body' + (cur.grp === 'tr' ? ' ltr' : '') + '" id="tfBody">بيحمّل…</div>' +
@@ -2188,6 +2188,7 @@
       '<button class="sb" data-act="mark">' + (marked ? '✕ إزالة العلامة' : '⌑ علامة') + '</button>' +
       '<button class="sb" data-act="copy">⧉ نسخ</button>' +
       '<button class="sb" data-act="tafsir">📖 تفسير</button>' +
+      '<button class="sb" data-act="words">معاني الكلمات</button>' +
       '<button class="sb" data-act="note">✎ ملاحظة</button>' +
       '<button class="sb" data-act="sim">◈ متشابهات</button>' +
       '<button class="sb" data-act="img">⤴ صورة</button>' +
@@ -2223,6 +2224,8 @@
         openNote(s, a);
       } else if (act === 'tafsir') {
         openTafsir(s, a);
+      } else if (act === 'words') {
+        openTafsir(s, a, 'al-muyassar-fi-al-gharib');
       } else if (act === 'page') {
         closeSheet();
         go('#/p/' + pageOf(s, a));
