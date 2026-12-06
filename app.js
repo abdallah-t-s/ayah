@@ -398,7 +398,8 @@
         html += '<div class="runhead"><span>سورة ' + esc(SURAHS[f.s - 1].name) + '</span>' +
           '<span>الجزء ' + num(juzOf(f.s, f.a)) + '</span></div>';
       }
-      var wantPage = st.pmode === 'page' || (st.pmode !== 'text' && window.innerWidth >= 360);
+      var narrow = window.innerWidth < 360;
+      var wantPage = !narrow && st.pmode !== 'text';
       var mp = (kind === 'p' && wantPage) ? mushafPage(n) : null;
       if (mp) html += mp;
       else html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: true }) + '</div>';
@@ -407,7 +408,7 @@
 
     html += '<div class="pbar" id="pbar">' +
       '<div class="pprog" id="pprog"><i id="pfill"></i></div>' +
-      (kind === 'p' ? '<button class="pb pm" id="pmode" aria-label="تبديل بين عرض الصفحة والنص">' + (mp ? 'نص' : 'صفحة') + '</button>' : '') +
+      (kind === 'p' && !narrow ? '<button class="pb pm" id="pmode" aria-label="تبديل بين عرض الصفحة والنص">' + (mp ? 'نص' : 'صفحة') + '</button>' : '') +
       '<button class="pb" id="pprev" aria-label="السابق">⏮</button>' +
       '<button class="pb play" id="pplay" aria-label="تشغيل">▶</button>' +
       '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
