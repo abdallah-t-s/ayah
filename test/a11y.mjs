@@ -50,7 +50,7 @@ const AUDIT = `(() => {
     const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
   };
-  const out = { nameless: [], smallTargets: [], imgsNoAlt: [], unlabeled: [], dupIds: [], lang: document.documentElement.lang, dir: document.documentElement.dir, headings: [] };
+  const out = { nameless: [], smallTargets: [], imgsNoAlt: [], unlabeled: [], dupIds: [], lang: document.documentElement.lang, dir: document.documentElement.dir, headings: [], overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth) };
   document.querySelectorAll('button, a[href], [role=button]').forEach((el) => {
     if (!vis(el)) return;
     if (!name(el)) out.nameless.push(el.outerHTML.slice(0, 90));
@@ -94,6 +94,7 @@ for (const [label, hash] of routes) {
   if (a.smallTargets.length) issues.push('هدف لمس < 24px: ' + a.smallTargets.slice(0, 3).join(' | '));
   if (a.imgsNoAlt.length) issues.push('صور بلا alt: ' + a.imgsNoAlt.length);
   if (a.unlabeled.length) issues.push('حقول بلا تسمية: ' + a.unlabeled.length + ' → ' + a.unlabeled[0]);
+  if (a.overflow > 1) issues.push('تجاوز أفقي: ' + a.overflow + 'px');
   if (a.dupIds.length) issues.push('معرفات مكررة: ' + a.dupIds.slice(0, 3).join(','));
   if (label === 'home' && (a.lang !== 'ar' || a.dir !== 'rtl')) issues.push('lang/dir غلط: ' + a.lang + '/' + a.dir);
   if (issues.length) { problems += issues.length; console.log('FAIL ' + label); issues.forEach((i) => console.log('     - ' + i)); }
