@@ -418,42 +418,82 @@
     if (!TJ_CACHE[key]) TJ_CACHE[key] = tjParse(raw);
     return TJ_CACHE[key];
   }
-  function tjLoad(s, cb) {
-    if (tjEntry(s, 1) || (window.TJ_TEXT && window.TJ_TEXT[s + ':1'] === '')) { cb(); return; }
-    var pi = 0;
-    for (var i = 0; i < TJ_PARTS.length; i++) if (s >= TJ_PARTS[i][0] && s <= TJ_PARTS[i][1]) pi = i;
-    var L = ['a', 'b', 'c'][pi];
-    if (window['TJ_TEXT_' + L.toUpperCase()]) {
-      window.TJ_TEXT = Object.assign(window.TJ_TEXT || {}, window['TJ_TEXT_' + L.toUpperCase()]);
-      cb(); return;
+  var TJ_LOADED = {};
+  function tjPart(s) {
+    for (var i = 0; i < TJ_PARTS.length; i++) if (s >= TJ_PARTS[i][0] && s <= TJ_PARTS[i][1]) return i;
+    return 0;
+  }
+  function tjLoadTJ(s, cb) {
+    var L = ['a', 'b', 'c'][tjPart(s)], key = 'TJ_TEXT_' + L.toUpperCase();
+    if (TJ_LOADED[L]) { cb(false); return; }
+    if (window[key]) {
+      window.TJ_TEXT = Object.assign(window.TJ_TEXT || {}, window[key]);
+      TJ_LOADED[L] = 1; cb(true); return;
     }
     var sc = document.createElement('script');
     sc.src = './tj-text-' + L + '.js';
     sc.onload = function () {
-      window.TJ_TEXT = Object.assign(window.TJ_TEXT || {}, window['TJ_TEXT_' + L.toUpperCase()] || {});
-      cb();
+      window.TJ_TEXT = Object.assign(window.TJ_TEXT || {}, window[key] || {});
+      TJ_LOADED[L] = 1; cb(true);
     };
-    sc.onerror = function () { toast('تعذّر تحميل بيانات الأحكام'); };
+    sc.onerror = function () { TJ_LOADED[L] = 1; toast('تعذّر تحميل بيانات الأحكام'); cb(false); };
     document.head.appendChild(sc);
   }
-  function tjWord(s, a, w, idx) {
-    var entry = tjEntry(s, a);
-    if (!entry || !entry[idx]) return esc(w);
-    var segs = entry[idx], out = '', pos = 0;
-    for (var i = 0; i < segs.length; i++) {
-      var b = segs[i][1], e = segs[i][2];
-      if (b > pos) out += esc(w.slice(pos, b));
-      out += '<span class="tj t' + segs[i][0] + '">' + esc(w.slice(b, e)) + '</span>';
-      pos = e;
+  var TK_LOADED = {};
+  function tkEntry(s, a) {
+    var key = s + ':' + a, raw = (window.TK_TEXT || {})[key];
+    if (!raw) return null;
+    if (!TJ_CACHE['k' + key]) TJ_CACHE['k' + key] = tjParse(raw);
+    return TJ_CACHE['k' + key];
+  }
+  function tkLoad(s, cb) {
+    var L = ['a', 'b', 'c'][tjPart(s)], key = 'TK_TEXT_' + L.toUpperCase();
+    if (TK_LOADED[L]) { cb(false); return; }
+    if (window[key]) {
+      window.TK_TEXT = Object.assign(window.TK_TEXT || {}, window[key]);
+      TK_LOADED[L] = 1; cb(true); return;
     }
-    if (pos < w.length) out += esc(w.slice(pos));
+    var sc = document.createElement('script');
+    sc.src = './tk-text-' + L + '.js';
+    sc.onload = function () {
+      window.TK_TEXT = Object.assign(window.TK_TEXT || {}, window[key] || {});
+      TK_LOADED[L] = 1; cb(true);
+    };
+    sc.onerror = function () { TK_LOADED[L] = 1; cb(false); };
+    document.head.appendChild(sc);
+  }
+  function tjLoad(s, cb) { tjLoadTJ(s, function (f1) { tkLoad(s, function (f2) { cb(!!(f1 || f2)); }); }); }
+  function tjEnsure(p) {
+    var refs = refsPage(p), s0 = refs.length ? refs[0].s : 1;
+    tjLoad(s0, function (fresh) { if (fresh && st.taj) route(); });
+  }
+  function tjWord(s, a, w, idx) {
+    var e1 = tjEntry(s, a), e2 = tkEntry(s, a);
+    var s1 = e1 && e1[idx], s2 = e2 && e2[idx];
+    if (!s1 && !s2) return esc(w);
+    var n = w.length, c1 = new Array(n), c2 = new Array(n), i, k;
+    if (s1) for (i = 0; i < s1.length; i++) for (k = s1[i][1]; k < s1[i][2] && k < n; k++) c1[k] = s1[i][0];
+    if (s2) for (i = 0; i < s2.length; i++) for (k = s2[i][1]; k < s2[i][2] && k < n; k++) c2[k] = s2[i][0];
+    var out = '', pos = 0;
+    while (pos < n) {
+      var a1 = c1[pos], a2 = c2[pos], q = pos + 1;
+      while (q < n && c1[q] === a1 && c2[q] === a2) q++;
+      var txt = esc(w.slice(pos, q));
+      if (a1 !== undefined || a2 !== undefined) {
+        txt = '<span class="tj' + (a1 !== undefined ? ' t' + a1 : '') + (a2 !== undefined ? ' tk' + a2 : '') + '">' + txt + '</span>';
+      }
+      out += txt; pos = q;
+    }
     return out;
   }
+  var TJ_NOTE = 'الأحكام (غير التفخيم والترقيق) من quran.com — وسم uthmani_tajweed، متاح في ٦٠٣٨ آية من ٦٢٣٦؛ الآيات اللي النص المنشور مش متطابق فيها مع نص تنزيل كلمة بكلمة بتفضل من غير تلوين. ' +
+    'التفخيم والترقيق (حروف الاستعلاء خص ضغط قظ، والراء) من مجموعة quran-ws/quran-tajweed برخصة CC BY 4.0، وأصل مجموعتهم من tajweed.quranpedia.net، بعد مطابقة نصهم على نص تنزيل حرفًا بحرف: ٦١٠٩ آية متطابقة من ٦٢٣٦، والتلوين ظاهر في ٥٦٨٧ آية. ' +
+    'لفظ الجلالة والألف وغنة الإخفاء مش مغطيّين في المصدر، فمش ملوّنين.';
   function tjLegend() {
     var C = TJ_ORDER;
     return '<div class="ms-lg"><b>مفتاح الأحكام</b><div class="ms-lg-w">' + C.map(function (c, i) {
       return '<span class="ms-lg-i"><i class="tj t' + i + '">◉</i>' + (TJ_AR[c] || c) + '</span>';
-    }).join('') + '</div><div class="ms-lg-n">التفخيم والترقيق مش مغطى: مفيش وسم ليهم في المصدر المنشور، ومش بنشتق قواعد من عندنا. المصدر: quran.com — وسم uthmani_tajweed. التلوين متاح في ٦٠٣٨ آية من ٦٢٣٦؛ الآيات اللي النص المنشور مش متطابق فيها مع نص تنزيل كلمة بكلمة بتفضل من غير تلوين.</div></div>';
+    }).join('') + '<span class="ms-lg-i"><i class="tj tk0">◉</i>تفخيم</span><span class="ms-lg-i"><i class="tj tk1">◉</i>ترقيق</span></div><div class="ms-lg-n">' + TJ_NOTE + '</div></div>';
   }
 
   function mushafPage(p) {
@@ -1729,6 +1769,7 @@
     }
     if ((m = h.match(/^\/p\/(\d+)(?:\/(\d+))?$/))) {
       openReader('p', +m[1], m[2] ? +m[2] : null);
+      if (st.taj) tjEnsure(+m[1]);
       return;
     }
     if ((m = h.match(/^\/j\/(\d+)$/))) {
