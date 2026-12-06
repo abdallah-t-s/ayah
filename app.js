@@ -362,6 +362,7 @@
     html += '</article>';
 
     html += '<div class="pbar" id="pbar">' +
+      '<div class="pprog" id="pprog"><i id="pfill"></i></div>' +
       '<button class="pb" id="pprev" aria-label="السابق">⏮</button>' +
       '<button class="pb play" id="pplay" aria-label="تشغيل">▶</button>' +
       '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
@@ -787,6 +788,10 @@
     a.addEventListener('play', function () { setPlayIcon(true); });
     a.addEventListener('pause', function () { setPlayIcon(false); });
     a.addEventListener('error', function () { setPInfo('تعذّر تحميل الصوت — تأكد من الاتصال'); });
+    a.addEventListener('timeupdate', function () {
+      var f = document.getElementById('pfill');
+      if (f && a.duration) f.style.width = Math.min(100, (a.currentTime / a.duration) * 100) + '%';
+    });
     a.addEventListener('ended', function () {
       if (st.repeat) { a.currentTime = 0; a.play().catch(function () {}); return; }
       playAt(P_IDX + 1);
@@ -827,6 +832,13 @@
     if (pr) pr.onclick = function () {
       st.repeat = !st.repeat; set('repeat', st.repeat);
       pr.classList.toggle('on', !!st.repeat);
+    };
+    var pg = document.getElementById('pprog');
+    if (pg) pg.onclick = function (e) {
+      if (!AU.duration) return;
+      var rect = pg.getBoundingClientRect();
+      var ratio = (e.clientX - rect.left) / rect.width;
+      AU.currentTime = Math.max(0, Math.min(AU.duration, ratio * AU.duration));
     };
     setPlayIcon(false);
     setPInfo('الاستماع يحتاج إنترنت');
