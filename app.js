@@ -121,9 +121,27 @@
     { id: 'ar-tafsir-as-saadi', label: 'السعدي', api: 'spa', grp: 'tf' },
     { id: 'ar-tafsir-al-jalalayn', label: 'الجلالين', api: 'spa', grp: 'tf' },
     { id: 'ar-tafsir-ibn-kathir', label: 'ابن كثير', api: 'spa', grp: 'tf' },
-    { id: 'al-muyassar-fi-al-gharib', label: 'غريب الكلمات', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-tabari', label: 'الطبري', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafseer-al-qurtubi', label: 'القرطبي', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-baghawi', label: 'البغوي', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-wasit', label: 'الوسيط', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-al-baydawi', label: 'البيضاوي', api: 'spa', grp: 'tf', raw: true },
+    { id: 'tafsir-al-nasafi', label: 'النسفي', api: 'spa', grp: 'tf' },
+    { id: 'ar-tafsir-al-tha-alibi', label: 'الثعالبي', api: 'spa', grp: 'tf' },
+    { id: 'al-bahr-al-muhit', label: 'البحر المحيط', api: 'spa', grp: 'tf', raw: true },
+    { id: 'al-muharrar-al-wajiz-ibn-atiyyah', label: 'المحرر الوجيز', api: 'spa', grp: 'tf' },
+    { id: 'fath-al-qadir-al-shawkani', label: 'فتح القدير', api: 'spa', grp: 'tf' },
+    { id: 'al-durr-al-manthur', label: 'الدر المنثور', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-al-alusi', label: 'الآلوسي', api: 'spa', grp: 'tf' },
+    { id: 'al-kashshaf-al-zamakhshari', label: 'الكشاف', api: 'spa', grp: 'tf', raw: true },
+    { id: 'tafsir-ibn-al-jawzi', label: 'ابن الجوزي', api: 'spa', grp: 'tf' },
+    { id: 'tafsir-ibn-uthaymeen', label: 'ابن عثيمين', api: 'spa', grp: 'tf' },
+    { id: 'al-muyassar-fi-al-gharib', label: 'غريب الكلمات', api: 'spa', grp: 'wf' },
     { id: 'eng-abdelhaleem', label: 'عبد الحليم', api: 'faw', grp: 'tr' },
-    { id: 'eng-abdullahyusufal', label: 'يوسف علي', api: 'faw', grp: 'tr' }
+    { id: 'eng-abdullahyusufal', label: 'يوسف علي', api: 'faw', grp: 'tr' },
+    { id: 'eng-mustafakhattaba', label: 'مصطفى خاطر (Clear Quran)', api: 'faw', grp: 'tr' },
+    { id: 'eng-mohammedmarmadu', label: 'بكتل (Pickthall)', api: 'faw', grp: 'tr' },
+    { id: 'eng-muhammadasad', label: 'محمد أسد', api: 'faw', grp: 'tr' }
   ];
   function srcOf(id) {
     for (var i = 0; i < SOURCES.length; i++) if (SOURCES[i].id === id) return SOURCES[i];
@@ -141,6 +159,18 @@
   function trSurahUrl(ed, s) {
     return 'https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/' + ed + '/' + s + '.json';
   }
+  function tfBase(cur) {
+    return cur.raw ? 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/'
+      : 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/';
+  }
+  function tfAltBase(cur) {
+    return cur.raw ? 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/'
+      : 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/';
+  }
+  function tfAyahUrl(cur, s, a) { return tfBase(cur) + cur.id + '/' + s + '/' + a + '.json'; }
+  function tfAyahAlt(cur, s, a) { return tfAltBase(cur) + cur.id + '/' + s + '/' + a + '.json'; }
+  function tfSurahUrl2(cur, s) { return tfBase(cur) + cur.id + '/' + s + '.json'; }
+  function tfSurahAlt(cur, s) { return tfAltBase(cur) + cur.id + '/' + s + '.json'; }
   function pad3(n) { return ('00' + n).slice(-3); }
   function audioUrl(s, a) {
     return 'https://everyayah.com/data/' + st.reciter + '/' + pad3(s) + pad3(a) + '.mp3';
@@ -2042,6 +2072,7 @@
     return false;
   }
   function mbTxt(b) { return num((b / 1048576).toFixed(1)) + ' م.ب'; }
+  function sizeTxt(b) { return b < 102400 ? num(Math.round(b / 1024)) + ' ك.ب' : mbTxt(b); }
   function paintAudio() {
     var statEl = document.getElementById('dlStat'), listEl = document.getElementById('dlList');
     if (!statEl) return;
@@ -2386,22 +2417,38 @@
     var cur = srcOf(ed);
     var body = null, dl = null, suKey = tfSurahKey(ed, s), name = SURAHS[s - 1].name;
 
-    function chips(grp, title) {
-      var list = SOURCES.filter(function (t) { return t.grp === grp; });
-      return '<div class="tf-grp"><i>' + title + '</i><div class="opts tf-opts">' + list.map(function (t) {
-        return '<button class="opt' + (ed === t.id ? ' on' : '') + '" data-ed="' + t.id + '">' + t.label + '</button>';
-      }).join('') + '</div></div>';
+    function pickHtml() {
+      var groups = [['tf', 'تفسير عربي'], ['wf', 'معاني الكلمات'], ['tr', 'ترجمة إنجليزية']];
+      var out = '';
+      groups.forEach(function (g) {
+        var list = SOURCES.filter(function (t) { return t.grp === g[0]; });
+        if (!list.length) return;
+        out += '<div class="tf-gname">' + g[1] + ' (' + num(list.length) + ')</div>';
+        list.forEach(function (t) {
+          out += '<button class="tf-row' + (t.id === ed ? ' on' : '') + '" data-ed="' + t.id + '">' +
+            '<b>' + esc(t.label) + '</b>' + (t.api === 'faw' ? '<i>ملك عام</i>' : '') + '</button>';
+        });
+      });
+      return out;
     }
+    var nTf = SOURCES.filter(function (t) { return t.grp === 'tf'; }).length;
+    var nTr = SOURCES.filter(function (t) { return t.grp === 'tr'; }).length;
 
     sheet.innerHTML = '<div class="sheet-in tall">' +
       '<div class="sh-grab"></div>' +
       '<div class="sh-h"><b>' + (ed === 'al-muyassar-fi-al-gharib' ? 'معاني الكلمات' : cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' · سورة ' + esc(name) + '</b><span>آية ' + num(a) + '</span></div>' +
-      chips('tf', 'تفسير') + chips('tr', 'ترجمة إنجليزية') +
+      '<div class="tf-top"><button class="tf-pickbtn" id="tfPick"><span>' +
+        (cur.grp === 'tr' ? 'ترجمة: ' : cur.grp === 'wf' ? 'معاني: ' : 'تفسير: ') + esc(cur.label) +
+        '</span><i>▾</i></button><span class="tf-cnt">' + num(nTf) + ' تفسير · ' + num(nTr) + ' ترجمة</span></div>' +
+      '<div class="tf-panel" id="tfPanel" hidden>' +
+        '<div class="searchbar"><input id="tfQ" type="search" placeholder="دوّر على تفسير أو مترجم" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="tf-list" id="tfList">' + pickHtml() + '</div>' +
+      '</div>' +
       '<div class="tf-bar"><button class="tf-dl" id="tfDl">⤓ ' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' السورة</button></div>' +
       '<div class="tf-body' + (cur.grp === 'tr' ? ' ltr' : '') + '" id="tfBody">بيحمّل…</div>' +
       '<div class="tf-src">' + (cur.grp === 'tr'
         ? 'المصدر: fawazahmed0/quran-api (Unlicense · ملك عام) عبر jsDelivr'
-        : 'المصدر: spa5k/tafsir_api (رخصة MIT) عبر jsDelivr') +
+        : 'المصدر: spa5k/tafsir_api (رخصة MIT) عبر ' + (cur.raw ? 'GitHub مباشرة' : 'jsDelivr')) +
       ' · أول فتحة تحتاج إنترنت وبعدها محفوظ على الجهاز</div>' +
       '</div>';
     sheet.classList.add('on');
@@ -2423,25 +2470,27 @@
           idbDel([suKey]).then(function () { paintDl(false); toast('اتحذف من الجهاز'); });
           return;
         }
-        dl.disabled = true; dl.textContent = 'بيقيس الحجم…';
-        var url = cur.api === 'faw' ? trSurahUrl(cur.id, s) : tafsirSurahUrl(cur.id, s);
-        measureUrls([url], null, function (mz) {
-        var sz = mz.total ? mbTxt(mz.total) : 'مش معروف (السيرفر مابلّغش عن حجمه)';
-        if (!confirm('تنزيل ' + cur.label + ' لسورة ' + name + ' كاملة.\nالحجم المقاس من السيرفر (Content-Length): ' + sz + '.\nهيتحفظ على الجهاز ويشتغل من غير إنترنت بعد كده.\nنكمّل؟')) {
-          dl.disabled = false; paintDl(false); return;
-        }
-        dl.textContent = 'بيحمّل…';
+        dl.disabled = true; dl.textContent = 'بيجيب البيانات…';
+        var url = cur.api === 'faw' ? trSurahUrl(cur.id, s) : tfSurahUrl2(cur, s);
         var alt = cur.api === 'faw'
           ? 'https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/' + cur.id + '/' + s + '.json'
-          : 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/' + cur.id + '/' + s + '.json';
+          : tfSurahAlt(cur, s);
         function grab(u) {
           return fetch(u).then(function (r) {
             if (!r.ok) throw new Error('http');
-            return r.json();
+            return r.text();
           });
         }
-        grab(url).catch(function () { return grab(alt); }).then(function (j) {
-          var map = {}, n = 0;
+        grab(url).catch(function () { return grab(alt); }).then(function (raw) {
+          var bytes = 0;
+          try { bytes = new Blob([raw]).size; } catch (e) { bytes = raw.length; }
+          if (!confirm('تنزيل ' + cur.label + ' لسورة ' + name + ' كاملة.\nالحجم: ' + sizeTxt(bytes) + '.\nهيتحفظ على الجهاز ويشتغل من غير إنترنت بعد كده.\nنكمّل؟')) {
+            dl.disabled = false; paintDl(false);
+            dl.textContent = '⤓ ' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' السورة';
+            return;
+          }
+          dl.textContent = 'بيحفظ…';
+          var j = JSON.parse(raw), map = {}, n = 0;
           if (cur.api === 'faw') {
             (j.chapter || []).forEach(function (x) { if (x && x.verse && x.text) { map[x.verse] = String(x.text); n++; } });
           } else {
@@ -2450,36 +2499,47 @@
           if (!n) throw new Error('empty');
           return idbPut(suKey, { map: map }).then(function () {
             paintDl(true); dl.disabled = false;
-            toast('اتحفظ (' + num(n) + ' آية)');
+            toast('اتحفظ (' + num(n) + ' آية · ' + sizeTxt(bytes) + ')');
             if (map[a]) show(map[a]);
           });
         }).catch(function () {
           dl.disabled = false; paintDl(false);
+          dl.textContent = '⤓ ' + (cur.grp === 'tr' ? 'ترجمة' : 'تفسير') + ' السورة';
           toast('تعذّر التنزيل — جرّب تاني');
-        });
         });
       });
     });
 
-    var opts = sheet.querySelectorAll('.tf-opts');
-    Array.prototype.forEach.call(opts, function (row) {
-      row.addEventListener('click', function (e) {
-        var b = e.target.closest('button[data-ed]');
-        if (!b) return;
-        st.tafsir = b.getAttribute('data-ed'); set('tafsir', st.tafsir);
-        openTafsir(s, a);
-      });
+    var pickBtn = document.getElementById('tfPick'), tfPanel = document.getElementById('tfPanel'), tfQ = document.getElementById('tfQ');
+    if (pickBtn && tfPanel) pickBtn.onclick = function () {
+      tfPanel.hidden = !tfPanel.hidden;
+      if (!tfPanel.hidden && tfQ) tfQ.focus();
+    };
+    if (tfQ && tfPanel) tfQ.oninput = function () {
+      var v = (tfQ.value || '').trim();
+      var rows = tfPanel.querySelectorAll('.tf-row');
+      for (var i = 0; i < rows.length; i++) rows[i].style.display = (!v || (rows[i].textContent || '').indexOf(v) > -1) ? '' : 'none';
+    };
+    if (tfPanel) tfPanel.addEventListener('click', function (e) {
+      var b = e.target.closest('.tf-row');
+      if (!b) return;
+      st.tafsir = b.getAttribute('data-ed'); set('tafsir', st.tafsir);
+      openTafsir(s, a);
     });
 
     idbGet(tfKey(ed, s, a)).then(function (hit) {
       if (hit && hit.text) return hit.text;
       return idbGet(suKey).then(function (su) {
         if (su && su.map && su.map[a]) return su.map[a];
-        var url = cur.api === 'faw' ? trUrl(cur.id, s, a) : tafsirUrl(cur.id, s, a);
-        return fetch(url).then(function (r) {
-          if (!r.ok) throw new Error('http');
-          return r.json();
-        }).then(function (j) {
+        var url = cur.api === 'faw' ? trUrl(cur.id, s, a) : tfAyahUrl(cur, s, a);
+        var altA = cur.api === 'faw' ? url : tfAyahAlt(cur, s, a);
+        function grabA(u) {
+          return fetch(u).then(function (r) {
+            if (!r.ok) throw new Error('http');
+            return r.json();
+          });
+        }
+        return grabA(url).catch(function () { return grabA(altA); }).then(function (j) {
           var txt = (j && j.text) ? String(j.text) : '';
           if (!txt) return 'لا يوجد نص لهذه الآية في هذا المصدر.';
           idbPut(tfKey(ed, s, a), { text: txt });
