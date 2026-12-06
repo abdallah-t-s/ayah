@@ -361,6 +361,72 @@
       (s !== 1 && s !== 9 ? '<span class="sbism">' + esc(BASM) + '</span>' : '') + '</div>';
   }
 
+  // ---------- المساعد ----------
+  function tfText(ed, s, a) {
+    return idbGet(tfKey(ed, s, a)).then(function (hit) {
+      if (hit && hit.text) return hit.text;
+      return fetch(tafsirUrl(ed, s, a)).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+        .then(function (j) {
+          var txt = (j && j.text) ? String(j.text) : '';
+          if (txt) idbPut(tfKey(ed, s, a), { text: txt });
+          return txt;
+        });
+    }).catch(function () { return ''; });
+  }
+
+  function assistantView() {
+    var html = '<div class="rbar"><a class="back" href="#/">→</a><div class="rtitle"><b>المساعد</b><i>من النص والتفسير</i></div></div>';
+    html += '<div class="searchbar"><input id="aq" type="search" placeholder="اكتب كلمة أو موضوع: صبر، رحمة، الصلاة…" autocomplete="off" spellcheck="false"></div>';
+    html += '<div class="szlbl">بيرجّع آيات من نص تنزيل مع تفسير الميسر، ومكتوب مصدر كل حاجة. مفيش توليد ومفيش إجابة من عندي: لو مفيش آية أو تفسير، بيقول مش لاقي.</div>';
+    html += '<div id="aout"></div>';
+    return html;
+  }
+
+  function runAssistant(q) {
+    var box = document.getElementById('aout');
+    if (!box) return;
+    var nq = normQuery(q);
+    if (nq.length < 2) { box.innerHTML = '<div class="empty">اكتب حرفين على الأقل.</div>'; return; }
+    if (!NORM) buildIndex();
+    var hits = [];
+    for (var x = 0; x < TOTAL && hits.length < 3; x++) if (NORM[x].t.indexOf(nq) >= 0) hits.push(x);
+    if (!hits.length) {
+      box.innerHTML = '<div class="empty">مش لاقي آية فيها «' + esc(q) + '».<br><span>جرّب كلمة تانية أو صيغة أقرب للفظ القرآني.</span></div>';
+      return;
+    }
+    var html = '<div class="rcount">' + num(hits.length) + ' آية من النص</div>';
+    hits.forEach(function (gi, i) {
+      var r = fromGi(gi);
+      html += '<div class="acard">' +
+        '<div class="a-ay">' + esc(disp(r.s, r.a)) + '</div>' +
+        '<div class="a-ref"><a href="#/s/' + r.s + '/' + r.a + '">' + esc(SURAHS[r.s - 1].name) + ' · آية ' + num(r.a) + '</a></div>' +
+        '<div class="a-tf" id="atf' + i + '">بيحمّل التفسير…</div>' +
+        '<div class="a-src">النص: تنزيل (عثماني) · التفسير: الميسر عبر spa5k/tafsir_api</div></div>';
+    });
+    box.innerHTML = html;
+    hits.forEach(function (gi, i) {
+      var r = fromGi(gi);
+      tfText('ar-tafsir-muyassar', r.s, r.a).then(function (t) {
+        var el = document.getElementById('atf' + i);
+        if (!el) return;
+        el.textContent = t ? t : 'مش لاقي تفسير مخزّن للآية دي — الآية فوق من النص مباشرة.';
+        if (!t) el.classList.add('none');
+      });
+    });
+  }
+
+  function bindAssistant() {
+    var inp = document.getElementById('aq');
+    if (!inp) return;
+    var t = null;
+    inp.addEventListener('input', function () {
+      clearTimeout(t);
+      var v = inp.value;
+      t = setTimeout(function () { runAssistant(v); }, 300);
+    });
+    setTimeout(function () { inp.focus(); }, 60);
+  }
+
   // ---------- وضع الأطفال ----------
   var KIDS_SURAHS = [1, 93, 94, 95, 99, 101, 102, 103, 105, 106, 108, 112, 113, 114];
 
@@ -1108,7 +1174,8 @@
     html += '</div>';
     html += '<div class="setwrap"><section class="set"><a class="bigbtn" href="#/themes-map" style="text-align:center;text-decoration:none">خريطة الموضوعات</a>' +
       '<a class="bigbtn" href="#/tajweed" style="text-align:center;text-decoration:none;margin-top:8px">أكاديمية التجويد</a>' +
-      '<a class="bigbtn" href="#/kids" style="text-align:center;text-decoration:none;margin-top:8px">وضع الأطفال</a></section></div>';
+      '<a class="bigbtn" href="#/kids" style="text-align:center;text-decoration:none;margin-top:8px">وضع الأطفال</a>' +
+      '<a class="bigbtn" href="#/assistant" style="text-align:center;text-decoration:none;margin-top:8px">المساعد</a></section></div>';
     return html;
   }
 
@@ -1468,6 +1535,13 @@
       tabs.style.display = '';
       setTab('hifz');
       bindTopicMap();
+      return;
+    }
+    if (h === '/assistant') {
+      app.innerHTML = assistantView();
+      tabs.style.display = '';
+      setTab('search');
+      bindAssistant();
       return;
     }
     if (h === '/kids') {
