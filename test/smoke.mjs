@@ -110,6 +110,78 @@ await ev(`location.hash='#/themes/112'`); await wait(2500);
 const themeTxt = await ev(`(document.getElementById('thBody')||{}).textContent || ''`);
 check('themes', /تسمية السورة/.test(themeTxt), themeTxt.slice(0, 40));
 
+// خريطة الموضوعات
+await ev(`location.hash='#/themes-map'`); await wait(1400);
+const chips = await ev(`document.querySelectorAll('.tchip').length`);
+check('topic-map-chips', chips > 80, 'chips=' + chips);
+await ev(`document.querySelector('.tchip').click()`); await wait(1200);
+const mapRows = await ev(`document.querySelectorAll('.mlist .mrow').length`);
+check('topic-map-rows', mapRows > 3, 'rows=' + mapRows);
+
+// ملاحظة على آية: حفظ + ظهورها في «ملاحظاتي» + إعادة فتحها + حذف
+await ev(`location.hash='#/s/2/255'`); await wait(1200);
+await ev(`document.getElementById('a2_255').click()`); await wait(600);
+await ev(`document.querySelector('.sh-b .sb[data-act=note]').click()`); await wait(600);
+await ev(`(()=>{const t=document.getElementById('noteBox'); t.value='ملاحظة اختبار'; t.dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('noteSave').click(); return 1;})()`);
+await wait(700);
+await ev(`location.hash='#/notes'`); await wait(1000);
+const noteRows = await ev(`document.querySelectorAll('.mlist .mrow').length`);
+const noteTxt = await ev(`(document.querySelector('.mlist')||{}).textContent||''`);
+check('note-save-list', noteRows >= 1 && noteTxt.includes('ملاحظة اختبار'), 'rows=' + noteRows);
+await ev(`location.hash='#/s/2/255'`); await wait(1200);
+await ev(`document.getElementById('a2_255').click()`); await wait(600);
+await ev(`document.querySelector('.sh-b .sb[data-act=note]').click()`); await wait(600);
+const noteVal = await ev(`(document.getElementById('noteBox')||{}).value||''`);
+check('note-persist', noteVal === 'ملاحظة اختبار', 'val=' + noteVal.slice(0, 20));
+await ev(`document.getElementById('noteDel').click()`); await wait(600);
+await ev(`location.hash='#/notes'`); await wait(900);
+const noteRows2 = await ev(`document.querySelectorAll('.mlist .mrow').length`);
+check('note-delete', noteRows2 === 0, 'rows=' + noteRows2);
+
+// أكاديمية التجويد
+await ev(`location.hash='#/tajweed'`); await wait(1400);
+const tjCards = await ev(`document.querySelectorAll('.grid .card').length`);
+check('tajweed-lessons', tjCards === 6, 'cards=' + tjCards);
+await ev(`location.hash='#/tajweed/noon'`); await wait(1400);
+const tjRules = await ev(`document.querySelectorAll('.tj-rule').length`);
+const tjMarks = await ev(`document.querySelectorAll('.tj-ay mark').length`);
+check('tajweed-lesson', tjRules === 5 && tjMarks >= 5, 'rules=' + tjRules + ' marks=' + tjMarks);
+const tjVerify = await ev(`(()=>{const bad=[];document.querySelectorAll('.tj-ex').forEach(a=>{const m=a.querySelector('.tj-ay mark'); if(!m)return; const p=(a.getAttribute('href')||'').split('/'); if(p.length<4)return; const ay=window.QURAN.surahs[(+p[2])-1].ayahs[(+p[3])-1]; if(!ay||ay.indexOf(m.textContent)<0) bad.push(a.getAttribute('href')); }); return bad.length? bad.join(','):'ok';})()`);
+check('tajweed-examples-verified', tjVerify === 'ok', tjVerify);
+await ev(`document.querySelectorAll('.tj-q').forEach(q=>q.querySelector('.tj-opt').click())`); await wait(500);
+const tjScore = await ev(`(document.getElementById('tjScore')||{}).textContent||''`);
+check('tajweed-quiz', /من/.test(tjScore), tjScore);
+
+// وضع الأطفال
+await ev(`location.hash='#/kids'`); await wait(1200);
+const kidCards = await ev(`document.querySelectorAll('.kcard').length`);
+check('kids-list', kidCards === 14, 'cards=' + kidCards);
+await ev(`location.hash='#/kids/112'`); await wait(1200);
+const kidAy = await ev(`document.querySelectorAll('.kayah').length`);
+check('kids-surah', kidAy === 4, 'ayahs=' + kidAy);
+const lsBefore = await ev(`JSON.stringify(Object.keys(localStorage).sort())`);
+await ev(`document.getElementById('kNew').click()`); await wait(600);
+const kidOpts = await ev(`document.querySelectorAll('.kq-opt').length`);
+check('kids-quiz', kidOpts === 3, 'opts=' + kidOpts);
+await ev(`document.querySelector('.kq-opt[data-r="1"]').click()`); await wait(400);
+const kidScore = await ev(`(document.querySelector('.kq-score')||{}).textContent||''`);
+check('kids-quiz-answer', /صح/.test(kidScore), kidScore);
+const lsAfter = await ev(`JSON.stringify(Object.keys(localStorage).sort())`);
+check('kids-no-storage', lsBefore === lsAfter, lsBefore === lsAfter ? 'same' : lsBefore + ' -> ' + lsAfter);
+
+// المساعد
+await ev(`location.hash='#/assistant'`); await wait(1400);
+check('assistant-input', await until(`!!document.getElementById('aq')`));
+await ev(`(()=>{const i=document.getElementById('aq'); i.value='صبر'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1;})()`);
+await wait(4000);
+const asCards = await ev(`document.querySelectorAll('.acard').length`);
+const asTf = await ev(`(document.querySelector('.a-tf')||{}).textContent||''`);
+check('assistant-results', asCards >= 1 && asTf.length > 20, 'cards=' + asCards + ' tf=' + asTf.slice(0, 25));
+await ev(`(()=>{const i=document.getElementById('aq'); i.value='زززززز'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1;})()`);
+await wait(1500);
+const asEmpty = await ev(`(document.querySelector('#aout .empty')||{}).textContent||''`);
+check('assistant-not-found', /مش لاقي/.test(asEmpty), asEmpty.slice(0, 30));
+
 // about
 await ev(`location.hash='#/about'`); await wait(900);
 check('about', await until(`!!document.querySelector('.about')`));
