@@ -361,6 +361,68 @@
       (s !== 1 && s !== 9 ? '<span class="sbism">' + esc(BASM) + '</span>' : '') + '</div>';
   }
 
+  // ---------- وضع الأطفال ----------
+  var KIDS_SURAHS = [1, 93, 94, 95, 99, 101, 102, 103, 105, 106, 108, 112, 113, 114];
+
+  function kidsList() {
+    var html = '<div class="rbar"><a class="back" href="#/">→</a><div class="rtitle"><b>وضع الأطفال</b><i>سور قصيرة ولعب</i></div></div>';
+    html += '<div class="setwrap"><section class="set"><div class="szlbl">سور قصيرة تقراها وتلعب عليها. مفيش حساب، ومفيش أي بيانات بتتسجل — لا اسم ولا سن، والنتيجة على الشاشة بس.</div></section></div>';
+    html += '<div class="kgrid">';
+    KIDS_SURAHS.forEach(function (s) {
+      html += '<a class="kcard" href="#/kids/' + s + '"><b>' + esc(SURAHS[s - 1].name) + '</b><i>' + num(SURAHS[s - 1].count) + ' آية</i></a>';
+    });
+    return html + '</div>';
+  }
+
+  function kidsSurah(s) {
+    var refs = refsSurah(s);
+    var html = '<div class="rbar"><a class="back" href="#/kids">→</a><div class="rtitle"><b>سورة ' + esc(SURAHS[s - 1].name) + '</b><i>وضع الأطفال</i></div></div>';
+    html += '<div class="kayat">';
+    refs.forEach(function (r) {
+      html += '<div class="kayah"><span class="kt">' + esc(disp(r.s, r.a)) + '</span><span class="knum">' + num(r.a) + '</span></div>';
+    });
+    html += '</div>';
+    html += '<div class="kquiz"><button class="bigbtn" id="kNew">يلا نلعب</button><div id="kQ"></div></div>';
+    return html;
+  }
+
+  function bindKids(s) {
+    var btn = document.getElementById('kNew'), box = document.getElementById('kQ');
+    if (!btn || !box) return;
+    var refs = refsSurah(s);
+    function newQuestion() {
+      var n = refs.length;
+      if (n < 3) { box.innerHTML = '<div class="kmsg">السورة قصيرة أوي على لعبة ترتيب. اختار سورة تانية.</div>'; return; }
+      var i = Math.floor(Math.random() * (n - 1));
+      var right = i + 1;
+      var pool = [];
+      for (var k = 0; k < n; k++) if (k !== right) pool.push(k);
+      var opts = [right];
+      while (opts.length < 3 && pool.length) opts.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      opts.sort(function () { return Math.random() - 0.5; });
+      var h = '<div class="kq-q">إيه الآية اللي بعد «' + esc(disp(refs[i].s, refs[i].a)) + '»؟</div>';
+      opts.forEach(function (k) {
+        h += '<button class="kq-opt" data-r="' + (k === right ? '1' : '0') + '">' + esc(disp(refs[k].s, refs[k].a)) + '</button>';
+      });
+      h += '<div class="kq-score" id="kqScore"></div>';
+      box.innerHTML = h;
+      box.setAttribute('data-done', '');
+    }
+    btn.addEventListener('click', newQuestion);
+    box.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('.kq-opt') : null;
+      if (!b || box.getAttribute('data-done')) return;
+      box.setAttribute('data-done', '1');
+      var ok = b.getAttribute('data-r') === '1';
+      b.classList.add(ok ? 'ok' : 'no');
+      if (!ok) { var g = box.querySelector('.kq-opt[data-r="1"]'); if (g) g.classList.add('ok'); }
+      var sc = document.getElementById('kqScore');
+      if (sc) sc.innerHTML = ok ? '<b class="kq-ok">صح! 👏</b> <button class="kq-next" id="kNext">آية تانية</button>' : '<b class="kq-no">غلط — الصح ملوّن بالأخضر</b> <button class="kq-next" id="kNext">آية تانية</button>';
+      var nb = document.getElementById('kNext');
+      if (nb) nb.addEventListener('click', newQuestion);
+    });
+  }
+
   // ---------- أكاديمية التجويد ----------
   function tjExample(e) {
     if (!e || !e.seg) return '';
@@ -1045,7 +1107,8 @@
     if (!any) html += '<div class="empty">مفيش سورة بالاسم ده.</div>';
     html += '</div>';
     html += '<div class="setwrap"><section class="set"><a class="bigbtn" href="#/themes-map" style="text-align:center;text-decoration:none">خريطة الموضوعات</a>' +
-      '<a class="bigbtn" href="#/tajweed" style="text-align:center;text-decoration:none;margin-top:8px">أكاديمية التجويد</a></section></div>';
+      '<a class="bigbtn" href="#/tajweed" style="text-align:center;text-decoration:none;margin-top:8px">أكاديمية التجويد</a>' +
+      '<a class="bigbtn" href="#/kids" style="text-align:center;text-decoration:none;margin-top:8px">وضع الأطفال</a></section></div>';
     return html;
   }
 
@@ -1405,6 +1468,19 @@
       tabs.style.display = '';
       setTab('hifz');
       bindTopicMap();
+      return;
+    }
+    if (h === '/kids') {
+      app.innerHTML = kidsList();
+      tabs.style.display = '';
+      setTab('hifz');
+      return;
+    }
+    if ((m = h.match(/^\/kids\/(\d+)$/))) {
+      app.innerHTML = kidsSurah(+m[1]);
+      tabs.style.display = '';
+      setTab('hifz');
+      bindKids(+m[1]);
       return;
     }
     if (h === '/tajweed') {
