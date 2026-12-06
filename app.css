@@ -445,3 +445,23 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .mapclear { margin-inline-start:auto; width:34px; height:34px; display:flex; align-items:center; justify-content:center;
   border-radius:999px; background:var(--surface); border:1px solid var(--line); color:var(--muted); text-decoration:none; }
 .tf-src a { color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; }
+
+/* أكاديمية التجويد */
+.tj-intro { font-size: 14px; line-height: 1.9; color: var(--ink); margin: 0 0 6px; }
+.tj-rule { border-top: 1px solid var(--line); padding: 12px 0; }
+.tj-rule:first-of-type { border-top: 0; }
+.tj-l { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
+.tj-l b { color: var(--accent); font-size: 17px; line-height: 1.6; }
+.tj-how { font-size: 14px; line-height: 1.9; color: var(--ink); margin: 4px 0 8px; }
+.tj-ex { display: block; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.tj-ex.none { color: var(--muted); font-size: 12px; background: none; border-style: dashed; }
+.tj-ay { display: block; font-family: var(--quran); font-size: 21px; line-height: 2; color: var(--ink); }
+.tj-ay mark { background: #f2e3bd; color: inherit; border-radius: 4px; padding: 0 2px; }
+.tj-ref { display: block; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.tj-quiz { margin-top: 18px; }
+.tj-q { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--surface); }
+.tj-qq { font-size: 14px; margin-bottom: 8px; }
+.tj-opt { display: block; width: 100%; text-align: right; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 6px 0; font-size: 14px; font-family: inherit; min-height: 44px; cursor: pointer; }
+.tj-opt.ok { border-color: #1f7a4d; background: #eef7f1; }
+.tj-opt.no { border-color: #b3261e; background: #fdeceb; }
+.tj-score { font-size: 13px; color: var(--muted); margin-top: 8px; }
