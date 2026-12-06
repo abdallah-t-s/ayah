@@ -970,7 +970,7 @@
     if (_tmap) return _tmap;
     var G = window.SURA_GOALS || {};
     var STOP = {};
-    ('من في على إلى عن أن إن ما لا هو هي هم هذا هذه ذلك تلك التي الذي الذين كان كانت قد ثم أو و بل لكن بين كل بعض غير حيث كما عند لدى منذ حتى أي آية آيات سورة السورة الله شيء عليهم فيه فيها به بها له لها منه منها عليه عليها إليه إليها مع بعد قبل كذلك أيضا تعالي سبحانه عز وجل نبي رسول جملة حديث أمر حال أهل جميع بسبب ذكر تعالى قومه أعمالهم الأرض إشارة تنويه إبطال تسلية تثبيت تأكيد إثبات بيان تفصيل إجمال تعداد سياق ختام مطلع افتتاح تعقيب استطراد مقابلهم ضرب عباد تقرير ضمنه').split(' ').forEach(function (w) { STOP[normAr(w)] = 1; });
+    ('من في على إلى عن أن إن ما لا هو هي هم هذا هذه ذلك تلك التي الذي الذين كان كانت قد ثم أو و بل لكن بين كل بعض غير حيث كما عند لدى منذ حتى أي آية آيات سورة السورة الله شيء عليهم فيه فيها به بها له لها منه منها عليه عليها إليه إليها مع بعد قبل كذلك أيضا تعالي سبحانه عز وجل نبي رسول جملة حديث أمر حال أهل جميع بسبب ذكر تعالى قومه أعمالهم الأرض إشارة تنويه إبطال تسلية تثبيت تأكيد إثبات بيان تفصيل إجمال تعداد سياق ختام مطلع افتتاح تعقيب استطراد مقابلهم ضرب عباد تقرير ضمنه عض اذ إذ يكون تكون كون يوم سوى شيء شيئ بلى نعم إنما أما أين كيف متى هنا هناك أولئك أولاء هؤلاء أنفسهم نفسه نفس جميعا كلهم').split(' ').forEach(function (w) { STOP[normAr(w)] = 1; });
     var groups = {};
     for (var s = 1; s <= 114; s++) {
       var toks = String((G[s] && G[s].g) || '').replace(/[^\u0621-\u064A\u0660-\u0669\s]/g, ' ').split(/\s+/);
@@ -979,7 +979,7 @@
         var surf = toks[i];
         var st = stemAr(surf);
         var base = normAr(surf).replace(/^[وفبكل]/, '').replace(/^ال/, '');
-        if (!st || st.length < 3 || STOP[base] || STOP[st] || seen[st]) continue;
+        if (!st || st.length < 2 || STOP[base] || STOP[st] || seen[st]) continue;
         seen[st] = 1;
         var grp = groups[st] || (groups[st] = { forms: {}, surahs: [] });
         grp.forms[surf] = (grp.forms[surf] || 0) + 1;
@@ -993,15 +993,18 @@
       var pool = plain.length ? plain : forms;
       var best = pool.sort(function (a, b) { return grp.forms[b] - grp.forms[a] || a.length - b.length; })[0] || k;
       best = best.replace(/^[وفبكل]/, '');
-      return { key: k, label: best, surahs: grp.surahs };
-    }).filter(function (x) { return x.surahs.length >= 4 && x.surahs.length <= 40; });
+      return { key: k, label: best, surahs: grp.surahs, forms: Object.keys(grp.forms).join(' ') };
+    }).filter(function (x) { return x.surahs.length >= 4; });
     list.sort(function (a, b) { return b.surahs.length - a.surahs.length || a.label.localeCompare(b.label, 'ar'); });
+    list.forEach(function (t) { t.q = normAr(t.label + ' ' + t.forms).replace(/\s+/g, ' '); });
     _tmap = list;
     return list;
   }
 
   function topicMapView(q, sel) {
     var all = topicMap();
+    var showAll = sel === 'all';
+    if (showAll) sel = '';
     var html = '<div class="rbar"><a class="back" href="#/themes">→</a>' +
       '<div class="rtitle"><b>خريطة الموضوعات</b><i>من مقاصد ' + num(114) + ' سورة</i></div></div>' +
       '<div class="searchbar"><input id="mq" type="search" placeholder="دوّر على موضوع: صبر، جنة، نار…" value="' + esc(q || '') + '" autocomplete="off" spellcheck="false"></div>';
@@ -1019,17 +1022,19 @@
       html += '</div>';
     } else {
       var shown = 0;
+      var needle = normAr(q || '').trim();
       html += '<div class="tmap">';
-      var cap = q ? 1000 : 140;
+      var cap = (needle || showAll) ? 1000 : 140;
       all.forEach(function (t) {
-        if (q && t.label.indexOf(q) < 0) return;
+        if (needle && t.q.indexOf(needle) < 0) return;
         if (shown >= cap) return;
         shown++;
         html += '<a class="tchip" href="#/themes-map/' + encodeURIComponent(t.key) + '">' + esc(t.label) + ' <i>' + num(t.surahs.length) + '</i></a>';
       });
       html += '</div>';
       if (!shown) html += '<div class="empty">مفيش موضوع بالاسم ده.</div>';
-      else html += '<div class="tf-src">' + num(Math.min(140, all.length)) + ' موضوعًا من أصل ' + num(all.length) + '، مستخرجة من نص «من مقاصد السورة» في تفسير الميسر بدون أي إضافة. استخدم البحث للباقي.</div>';
+      else if (showAll) html += '<div class="tf-src">' + num(all.length) + ' موضوعًا كلها، مستخرجة من نص «من مقاصد السورة» في تفسير الميسر بدون أي إضافة.</div>';
+      else html += '<div class="tf-src">' + num(Math.min(140, all.length)) + ' موضوعًا من أصل ' + num(all.length) + '، مستخرجة من نص «من مقاصد السورة» في تفسير الميسر بدون أي إضافة. استخدم البحث للباقي، أو <a href="#/themes-map/all">اعرض الكل</a>.</div>';
     }
     return html;
   }
