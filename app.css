@@ -567,3 +567,16 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
   border-radius:8px; padding:2px 7px; white-space:nowrap; }
 .recrow.on { border-color:var(--accent); }
 .recrow.on i { color:var(--accent); border-color:var(--accent); }
+
+/* اختيار التفسير */
+.tf-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;}
+.tf-pickbtn{font-family:var(--ui);font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+.tf-pickbtn i{font-style:normal;font-size:10px;color:var(--muted);}
+.tf-cnt{font-family:var(--ui);font-size:11px;color:var(--muted);}
+.tf-panel{margin:2px 0 8px;border:1px solid var(--line);border-radius:14px;padding:8px;background:var(--surface);}
+.tf-list{max-height:44vh;overflow:auto;margin-top:6px;}
+.tf-gname{font-family:var(--ui);font-size:11px;color:var(--muted);margin:8px 2px 4px;}
+.tf-row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;font-family:var(--ui);font-size:14px;padding:9px 10px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer;text-align:right;}
+.tf-row b{font-weight:600;}
+.tf-row i{font-style:normal;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 7px;}
+.tf-row.on{border-color:var(--accent);background:var(--surface2);}
