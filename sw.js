@@ -1,8 +1,8 @@
 /* خدمة العمل بدون إنترنت */
-var V = 'ayah-v10';
+var V = 'ayah-v11';
 var ASSETS = [
   './', './index.html', './app.css', './app.js', './font.js',
-  './quran-a.js', './quran-b.js', './quran-c.js', './quran-d.js', './quran-e.js', './quran-f.js', './quran-g.js', './quran.js', './quran-layout.js',
+  './quran-a.js', './quran-b.js', './quran-c.js', './quran-d.js', './quran-e.js', './quran-f.js', './quran-g.js', './quran.js', './quran-layout.js', './quran-themes.js',
   './manifest.webmanifest', './icon.svg'
 ];
 self.addEventListener('install', function (e) {
