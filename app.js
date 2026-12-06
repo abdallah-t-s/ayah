@@ -2048,6 +2048,60 @@
     });
   }
   var DL_RUN = false;
+  // ---------- قياس الحجم الحقيقي قبل أي تنزيل ----------
+  function headLen(url, cb) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    var opt = { method: 'HEAD', cache: 'no-store' };
+    if (ctrl) opt.signal = ctrl.signal;
+    fetch(url, opt).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) { cb(null); return; }
+      var n = +(r.headers.get('content-length') || 0);
+      cb(n > 0 ? n : null);
+    }).catch(function () { if (timer) clearTimeout(timer); cb(null); });
+  }
+  function measureUrls(urls, onTick, cb) {
+    var n = urls.length, i = 0, active = 0, finished = 0, total = 0, unknown = 0, MAX = 6;
+    if (!n) { cb({ total: 0, unknown: 0, n: 0 }); return; }
+    function launch() {
+      while (active < MAX && i < n) {
+        (function (u) {
+          active++;
+          headLen(u, function (len) {
+            active--; finished++;
+            if (len) total += len; else unknown++;
+            if (onTick) onTick(finished, n);
+            if (finished === n) cb({ total: total, unknown: unknown, n: n });
+            else launch();
+          });
+        })(urls[i++]);
+      }
+    }
+    launch();
+  }
+  function audioUrls(rec, s, list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) out.push('https://everyayah.com/data/' + rec + '/' + pad3(s) + pad3(list[i]) + '.mp3');
+    return out;
+  }
+  function sizeLine(m) {
+    if (!m.n) return 'مفيش ملفات محتاجة تنزيل.';
+    var t = m.total ? mbTxt(m.total) : 'مش معروف';
+    if (m.unknown && m.total) return 'الحجم المقاس من السيرفر (Content-Length): ' + t + ' — و' + num(m.unknown) + ' ملف السيرفر مابلّغش عن حجمه فالمجموع ده حد أدنى.';
+    if (m.unknown && !m.total) return 'السيرفر مابلّغش عن حجم ' + num(m.unknown) + ' ملف، فالحجم مش معروف قبل التنزيل.';
+    return 'الحجم المقاس من السيرفر (Content-Length): ' + t + '.';
+  }
+  function etaTxt(doneBytes, totalBytes, ms) {
+    if (!totalBytes || !doneBytes || !ms || ms < 800) return '';
+    var rate = doneBytes / (ms / 1000);
+    if (!rate) return '';
+    var left = Math.max(0, totalBytes - doneBytes) / rate;
+    if (left < 1) return '';
+    var m = Math.floor(left / 60), sec = Math.round(left % 60);
+    return ' · تقدير متبقٍ ~' + (m ? num(m) + ' د ' : '') + num(sec) + ' ث';
+  }
+
   function dlSurah(s, onProg, onDone) {
     if (DL_RUN) return false;
     DL_RUN = true;
@@ -2102,17 +2156,33 @@
         idbDel(mine).then(function () { setPInfo('اتحذفت تلاوة السورة'); updateDlBtn(); paintAudio(); });
         return;
       }
-      if (!confirm('تحميل تلاوة سورة ' + SURAHS[s - 1].name + ' (' + num(total) + ' آية) على الجهاز للاستماع دون إنترنت؟')) return;
-      setPInfo('بيبدأ التحميل…');
-      dlSurah(s, function (done, need, bytes, fails) {
-        setPInfo('بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + mbTxt(bytes) + (fails ? ' · فشل ' + num(fails) : ''));
-      }, function (done, bytes, fails) {
-        setPInfo('خلص التحميل: ' + num(done) + ' آية · ' + mbTxt(bytes) + (fails ? ' · ' + num(fails) + ' فشلت' : ''));
-        updateDlBtn(); paintAudio();
+      var missing = [];
+      for (var a = 1; a <= total; a++) if (keys.indexOf(pre + a) < 0) missing.push(a);
+      setPInfo('بيقيس حجم ' + num(missing.length) + ' ملف من السيرفر…');
+      measureUrls(audioUrls(st.reciter, s, missing), function (f, n) {
+        setPInfo('بيقيس الحجم: ' + num(f) + '/' + num(n));
+      }, function (m) {
+        var msg = 'تحميل تلاوة سورة ' + SURAHS[s - 1].name + ' — ' + num(missing.length) + ' آية.\n' +
+          sizeLine(m) + '\n' +
+          'هتتحفظ على الجهاز وتشتغل من غير إنترنت بعد كده.\n' +
+          'وقت التنزيل بيتحسب من سرعة النت عندك أثناء التحميل (تقدير، مش وعد).\n' +
+          'نكمّل؟';
+        if (!confirm(msg)) { setPInfo('اتلغى التحميل'); return; }
+        var started = Date.now();
+        setPInfo('بيبدأ التحميل…');
+        dlSurah(s, function (done, need, bytes, fails) {
+          var pct = m.total ? ' · ' + num(Math.round(bytes * 100 / m.total)) + '٪' : '';
+          setPInfo('بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + mbTxt(bytes) +
+            (m.total ? ' من ' + mbTxt(m.total) : '') + pct +
+            etaTxt(bytes, m.total, Date.now() - started) + (fails ? ' · فشل ' + num(fails) : ''));
+        }, function (done, bytes, fails) {
+          setPInfo('خلص التحميل: ' + num(done) + ' آية · ' + mbTxt(bytes) + (fails ? ' · ' + num(fails) + ' فشلت' : ' · محفوظة على الجهاز'));
+          updateDlBtn(); paintAudio();
+        });
+        if (!started) { setPInfo('فيه تحميل شغال بالفعل، استنى يخلص.'); }
       });
     });
   }
-
   function mkAudio() {
     var a = new Audio();
     a.preload = 'auto';
@@ -2280,9 +2350,14 @@
           idbDel([suKey]).then(function () { paintDl(false); toast('اتحذف من الجهاز'); });
           return;
         }
-        if (!confirm('تنزيل ' + cur.label + ' لسورة ' + name + ' كاملة للاستخدام دون إنترنت؟')) return;
-        dl.disabled = true; dl.textContent = 'بيحمّل…';
+        dl.disabled = true; dl.textContent = 'بيقيس الحجم…';
         var url = cur.api === 'faw' ? trSurahUrl(cur.id, s) : tafsirSurahUrl(cur.id, s);
+        measureUrls([url], null, function (mz) {
+        var sz = mz.total ? mbTxt(mz.total) : 'مش معروف (السيرفر مابلّغش عن حجمه)';
+        if (!confirm('تنزيل ' + cur.label + ' لسورة ' + name + ' كاملة.\nالحجم المقاس من السيرفر (Content-Length): ' + sz + '.\nهيتحفظ على الجهاز ويشتغل من غير إنترنت بعد كده.\nنكمّل؟')) {
+          dl.disabled = false; paintDl(false); return;
+        }
+        dl.textContent = 'بيحمّل…';
         var alt = cur.api === 'faw'
           ? 'https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/' + cur.id + '/' + s + '.json'
           : 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/' + cur.id + '/' + s + '.json';
@@ -2308,6 +2383,7 @@
         }).catch(function () {
           dl.disabled = false; paintDl(false);
           toast('تعذّر التنزيل — جرّب تاني');
+        });
         });
       });
     });
@@ -2631,10 +2707,23 @@
         idbKeys().then(function (keys) {
           var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
           if (mine.length >= total) { if (prog) prog.textContent = 'السورة محفوظة بالفعل على الجهاز.'; return; }
+          var missing = [];
+          for (var a2 = 1; a2 <= total; a2++) if (keys.indexOf(pre + a2) < 0) missing.push(a2);
+          if (prog) prog.textContent = 'بيقيس حجم ' + num(missing.length) + ' ملف من السيرفر…';
+          measureUrls(audioUrls(st.reciter, s, missing), function (f, n) {
+            if (prog) prog.textContent = 'بيقيس الحجم: ' + num(f) + '/' + num(n);
+          }, function (mm) {
+          if (!confirm('تنزيل تلاوة سورة ' + SURAHS[s - 1].name + ' — ' + num(missing.length) + ' آية.\n' + sizeLine(mm) + '\nهتتحفظ على الجهاز وتشتغل من غير إنترنت.\nنكمّل؟')) {
+            if (prog) prog.textContent = 'اتلغى التنزيل';
+            return;
+          }
           if (prog) prog.textContent = 'بيبدأ التحميل…';
           dgo.disabled = true;
+          var t0 = Date.now();
           var started = dlSurah(s, function (done, need, bytes, fails) {
-            if (prog) prog.textContent = 'بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + mbTxt(bytes) + (fails ? ' · فشل ' + num(fails) : '');
+            var pct = mm.total ? ' · ' + num(Math.round(bytes * 100 / mm.total)) + '٪' : '';
+            if (prog) prog.textContent = 'بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + mbTxt(bytes) +
+              (mm.total ? ' من ' + mbTxt(mm.total) : '') + pct + etaTxt(bytes, mm.total, Date.now() - t0) + (fails ? ' · فشل ' + num(fails) : '');
           }, function (done, bytes, fails) {
             dgo.disabled = false;
             if (prog) prog.textContent = fails
@@ -2643,6 +2732,7 @@
             paintAudio();
           });
           if (!started) { dgo.disabled = false; if (prog) prog.textContent = 'فيه تحميل شغال بالفعل، استنى يخلص.'; }
+          });
         });
       };
       var dlist = document.getElementById('dlList');
