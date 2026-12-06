@@ -580,3 +580,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .tf-row b{font-weight:600;}
 .tf-row i{font-style:normal;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 7px;}
 .tf-row.on{border-color:var(--accent);background:var(--surface2);}
+.tf-row{align-items:flex-start;justify-content:flex-start;}
+.tf-rn{display:flex;flex-direction:column;gap:1px;align-items:flex-start;text-align:right;width:100%;}
+.tf-rn b{font-weight:600;}
+.tf-rn i{border:0;padding:0;background:none;font-size:11px;color:var(--muted);font-weight:400;font-style:normal;}
