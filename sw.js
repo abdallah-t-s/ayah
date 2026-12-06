@@ -18,6 +18,15 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
+  if (req.url.indexOf('static.qurancdn.com') > -1 || req.destination === 'font') {
+    e.respondWith(caches.open(V).then(function (c) {
+      return c.match(req).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) { if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone()); return res; });
+      });
+    }));
+    return;
+  }
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
