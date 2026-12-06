@@ -367,6 +367,7 @@
       '<button class="pb play" id="pplay" aria-label="تشغيل">▶</button>' +
       '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
       '<button class="pb' + (st.repeat ? ' on' : '') + '" id="prep" aria-label="تكرار الآية">⟳</button>' +
+      '<button class="pb" id="pdl" aria-label="تحميل تلاوة السورة">⤓</button>' +
       '<select id="prec" aria-label="القارئ">' +
       RECITERS.map(function (r) { return '<option value="' + r[0] + '"' + (st.reciter === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') +
       '</select>' +
@@ -782,6 +783,113 @@
   // ---------- الاستماع ----------
   var AU = null, CACHE = null, P_IDX = 0, P_REFS = null;
   function stopPlayer() { try { if (AU && !AU.paused) AU.pause(); } catch (e) {} }
+  // ---------- تخزين التلاوة للاستماع دون إنترنت ----------
+  var DB = null;
+  function idbOpen() {
+    return new Promise(function (res, rej) {
+      if (DB) return res(DB);
+      var rq = indexedDB.open('ayah-audio', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('files'); };
+      rq.onsuccess = function () { DB = rq.result; res(DB); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+  }
+  function idbGet(k) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res) {
+        var q = db.transaction('files', 'readonly').objectStore('files').get(k);
+        q.onsuccess = function () { res(q.result || null); };
+        q.onerror = function () { res(null); };
+      });
+    }).catch(function () { return null; });
+  }
+  function idbPut(k, blob) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res) {
+        var q = db.transaction('files', 'readwrite').objectStore('files').put(blob, k);
+        q.onsuccess = function () { res(true); };
+        q.onerror = function () { res(false); };
+      });
+    }).catch(function () { return false; });
+  }
+  function idbDel(keys) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction('files', 'readwrite');
+        var st2 = tx.objectStore('files');
+        keys.forEach(function (k) { st2.delete(k); });
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { res(false); };
+      });
+    }).catch(function () { return false; });
+  }
+  function idbKeys() {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res) {
+        var q = db.transaction('files', 'readonly').objectStore('files').getAllKeys();
+        q.onsuccess = function () { res(q.result || []); };
+        q.onerror = function () { res([]); };
+      });
+    }).catch(function () { return []; });
+  }
+  function keyFor(s, a) { return st.reciter + ':' + s + ':' + a; }
+  function curSurah() {
+    if (!P_REFS || !P_REFS.length) return null;
+    return P_REFS[P_IDX] ? P_REFS[P_IDX].s : P_REFS[0].s;
+  }
+  function updateDlBtn() {
+    var b = document.getElementById('pdl');
+    if (!b) return;
+    var s = curSurah();
+    if (!s) return;
+    var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
+    idbKeys().then(function (keys) {
+      var have = 0;
+      for (var i = 0; i < keys.length; i++) if (String(keys[i]).indexOf(pre) === 0) have++;
+      b.textContent = have >= total ? '✓' : '⤓';
+      b.classList.toggle('on', have >= total);
+      b.setAttribute('title', have >= total ? 'محفوظة — اضغط للحذف' : 'تحميل تلاوة السورة للاستماع دون إنترنت');
+    });
+  }
+  var DL_RUN = false;
+  function downloadSurah() {
+    if (DL_RUN) return;
+    var s = curSurah();
+    if (!s) return;
+    var total = SURAHS[s - 1].count, pre = st.reciter + ':' + s + ':';
+    idbKeys().then(function (keys) {
+      var mine = keys.filter(function (k) { return String(k).indexOf(pre) === 0; });
+      if (mine.length >= total) {
+        if (!confirm('حذف تلاوة سورة ' + SURAHS[s - 1].name + ' من الجهاز؟')) return;
+        idbDel(mine).then(function () { setPInfo('اتحذفت تلاوة السورة'); updateDlBtn(); });
+        return;
+      }
+      if (!confirm('تحميل تلاوة سورة ' + SURAHS[s - 1].name + ' (' + total + ' آية) للاستماع دون إنترنت؟')) return;
+      DL_RUN = true;
+      var have = {};
+      mine.forEach(function (k) { have[k] = 1; });
+      var list = [], a;
+      for (a = 1; a <= total; a++) if (!have[keyFor(s, a)]) list.push(a);
+      var done = 0, bytes = 0, need = list.length;
+      (function next() {
+        if (!list.length) {
+          DL_RUN = false;
+          setPInfo('خلص التحميل: ' + num(total) + ' آية · ' + (bytes / 1048576).toFixed(1) + ' م.ب');
+          updateDlBtn();
+          return;
+        }
+        var ay = list.shift();
+        fetch(audioUrl(s, ay)).then(function (r) { return r.blob(); }).then(function (b) {
+          bytes += b.size; done++;
+          return idbPut(keyFor(s, ay), b);
+        }).catch(function () {}).then(function () {
+          setPInfo('بيحمّل: ' + num(done) + '/' + num(need) + ' · ' + (bytes / 1048576).toFixed(1) + ' م.ب');
+          setTimeout(next, 60);
+        });
+      })();
+    });
+  }
+
   function mkAudio() {
     var a = new Audio();
     a.preload = 'auto';
@@ -828,6 +936,8 @@
     if (pn) pn.onclick = function () { playAt(P_IDX + 1); };
     var pv = document.getElementById('pprev');
     if (pv) pv.onclick = function () { playAt(P_IDX - 1); };
+    var pdl = document.getElementById('pdl');
+    if (pdl) pdl.onclick = downloadSurah;
     var pr = document.getElementById('prep');
     if (pr) pr.onclick = function () {
       st.repeat = !st.repeat; set('repeat', st.repeat);
@@ -842,6 +952,7 @@
     };
     setPlayIcon(false);
     setPInfo('الاستماع يحتاج إنترنت');
+    updateDlBtn();
   }
   function setPlayIcon(on) {
     var b = document.getElementById('pplay');
@@ -868,18 +979,27 @@
     P_IDX = i;
     var r = P_REFS[i];
     var url = audioUrl(r.s, r.a);
-    if (CACHE && CACHE.src && CACHE.src.indexOf(url) >= 0) {
-      AU.pause();
-      AU = CACHE;
-      CACHE = null;
-    } else {
-      AU.src = url;
-    }
-    var p = AU.play();
-    if (p && p.catch) p.catch(function () { setPInfo('اضغط ▶ للتشغيل'); });
     markPlaying(r.s, r.a);
     setPInfo('سورة ' + SURAHS[r.s - 1].name + ' · آية ' + num(r.a));
-    preload(i + 1);
+    updateDlBtn();
+    idbGet(keyFor(r.s, r.a)).then(function (blob) {
+      if (blob) {
+        if (AU.__obj) URL.revokeObjectURL(AU.__obj);
+        AU.__obj = URL.createObjectURL(blob);
+        AU.src = AU.__obj;
+        setPInfo('سورة ' + SURAHS[r.s - 1].name + ' · آية ' + num(r.a) + ' · من الجهاز');
+      } else if (CACHE && CACHE.src && CACHE.src.indexOf(url) >= 0) {
+        AU.pause();
+        AU = CACHE;
+        CACHE = null;
+        setPlayIcon(true);
+      } else {
+        AU.src = url;
+      }
+      var p = AU.play();
+      if (p && p.catch) p.catch(function () { setPInfo('اضغط ▶ للتشغيل'); });
+      preload(i + 1);
+    });
   }
 
   // ---------- بطاقة الآية ----------
