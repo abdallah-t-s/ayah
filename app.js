@@ -109,7 +109,7 @@
   };
   var SIZES = [1.55, 1.8, 2.05, 2.35, 2.7];
   var LINES = [1.85, 2.15, 2.5];
-  var RECITERS = [
+  var RECITERS = (window.RECITERS_OFFLINE && window.RECITERS_OFFLINE.length) ? window.RECITERS_OFFLINE : [
     ['Alafasy_128kbps', 'مشاري العفاسي'],
     ['Abdul_Basit_Murattal_192kbps', 'عبد الباسط مرتل'],
     ['Husary_128kbps', 'محمود خليل الحصري'],
@@ -144,6 +144,14 @@
   function pad3(n) { return ('00' + n).slice(-3); }
   function audioUrl(s, a) {
     return 'https://everyayah.com/data/' + st.reciter + '/' + pad3(s) + pad3(a) + '.mp3';
+  }
+  function REC_EXTRA() { return window.RECITERS_EXTRA || []; }
+  function surahMode() { return st.recMode === 'surah' && REC_EXTRA()[st.mq]; }
+  function surahUrl(s) { var e = REC_EXTRA()[st.mq]; return e ? e.s + pad3(s) + '.mp3' : ''; }
+  function recName() {
+    if (surahMode()) return REC_EXTRA()[st.mq].n;
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === st.reciter) return RECITERS[i][1];
+    return RECITERS.length ? RECITERS[0][1] : 'قارئ';
   }
 
   function applyTheme() {
@@ -845,11 +853,30 @@
       '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
       '<button class="pb' + (st.repeat ? ' on' : '') + '" id="prep" aria-label="تكرار الآية">⟳</button>' +
       '<button class="pb" id="pdl" aria-label="تحميل تلاوة السورة">⤓</button>' +
-      '<select id="prec" aria-label="القارئ">' +
-      RECITERS.map(function (r) { return '<option value="' + r[0] + '"' + (st.reciter === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') +
-      '</select>' +
+      '<button class="mode" id="precBtn" aria-label="القارئ">' + esc(recName()) + '</button>' +
       '<div class="pinfo" id="pinfo">⤓ بيحمّل تلاوة السورة على الجهاز</div></div>';
     return { html: html, refs: refs, kind: kind, n: n, focusA: focusA };
+  }
+
+  function recitersView() {
+    var ex = REC_EXTRA();
+    var rows = function (arr, mode) {
+      return arr.map(function (r, i) {
+        var name = mode === 'ayah' ? r[1] : r.n;
+        var key = mode === 'ayah' ? r[0] : String(i);
+        var on = mode === 'ayah' ? (!surahMode() && st.reciter === r[0]) : (surahMode() && st.mq === i);
+        return '<button class="recrow' + (on ? ' on' : '') + '" data-mode="' + mode + '" data-k="' + esc(key) + '">' +
+          '<b>' + esc(name) + '</b><i>' + (mode === 'ayah' ? 'أوفلاين' : 'يحتاج إنترنت') + '</i></button>';
+      }).join('');
+    };
+    return '<div class="rbar"><a class="back" href="#/">→</a>' +
+      '<div class="rtitle"><b>القراء</b><i>' + num(RECITERS.length) + ' آية بآية · ' + num(ex.length) + ' سورة كاملة</i></div></div>' +
+      '<div class="searchbar"><input id="rq" type="search" inputmode="search" placeholder="دوّر على قارئ" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="rechead">آية بآية — بتتحفظ على الجهاز وتشتغل من غير إنترنت (' + num(RECITERS.length) + ')</div>' +
+      '<div class="reclist" id="recOff">' + rows(RECITERS, 'ayah') + '</div>' +
+      '<div class="rechead">سورة كاملة — تشغيل من الإنترنت، مش بتتحفظ على الجهاز (' + num(ex.length) + ')</div>' +
+      '<div class="reclist" id="recOn">' + rows(ex, 'surah') + '</div>' +
+      '<div class="szlbl">ترتيب قراء السور الكاملة: المشاهير الأول بترتيب مسمّى (عبد الباسط، المنشاوي، الحصري، العفاسي، الشريم، السديس، المعيقلي، الدوسري، الحذيفي، محمد أيوب)، وبعدهم أبجدي. المصدر (mp3quran.net) مالوش ترتيب شعبي منشور، فده أساس الترتيب المعلن هنا ومش ادعاء شهرة.</div>';
   }
 
   function searchView(q) {
@@ -1658,6 +1685,7 @@
       bindHome();
       return;
     }
+    if (h === '/reciters') { openReciters(); return; }
     if ((m = h.match(/^\/s\/(\d+)(?:\/(\d+))?$/))) {
       var s = +m[1], a = m[2] ? +m[2] : null;
       if (s < 1 || s > 114) return go('#/');
@@ -1813,7 +1841,34 @@
     });
   }
 
+  function openReciters() {
+    app.innerHTML = recitersView();
+    tabs.style.display = 'none';
+    var q = document.getElementById('rq');
+    var filter = function () {
+      var v = (q.value || '').trim();
+      var rows = app.querySelectorAll('.recrow');
+      for (var i = 0; i < rows.length; i++) {
+        var t = rows[i].textContent || '';
+        rows[i].style.display = (!v || t.indexOf(v) > -1) ? '' : 'none';
+      }
+    };
+    if (q) { q.oninput = filter; q.focus(); }
+    app.onclick = function (e) {
+      var b = e.target.closest('.recrow');
+      if (!b) return;
+      var mode = b.getAttribute('data-mode'), k = b.getAttribute('data-k');
+      if (mode === 'ayah') { st.reciter = k; st.recMode = 'ayah'; set('reciter', st.reciter); set('recMode', 'ayah'); }
+      else { st.mq = +k; st.recMode = 'surah'; set('mq', st.mq); set('recMode', 'surah'); }
+      CACHE = null;
+      if (AU && !AU.paused) { try { AU.pause(); } catch (er) {} }
+      var back = st.lastReader || '#/';
+      if (location.hash === back) route(); else go(back);
+    };
+  }
+
   function openReader(kind, n, focusA) {
+    st.lastReader = location.hash || '#/';
     var v = readerView(kind, n, focusA);
     app.innerHTML = v.html;
     tabs.style.display = 'none';
@@ -1986,11 +2041,7 @@
     for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === p[0]) return true;
     return false;
   }
-  function recName() {
-    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i][0] === st.reciter) return RECITERS[i][1];
-    return st.reciter;
-  }
-  function mbTxt(b) { return (b / 1048576).toFixed(1) + ' م.ب'; }
+  function mbTxt(b) { return num((b / 1048576).toFixed(1)) + ' م.ب'; }
   function paintAudio() {
     var statEl = document.getElementById('dlStat'), listEl = document.getElementById('dlList');
     if (!statEl) return;
@@ -2183,6 +2234,22 @@
       });
     });
   }
+  function playSurahWhole(s) {
+    if (!s || s < 1 || s > 114) { setPlayIcon(false); setPInfo('انتهت'); return; }
+    var prev = document.querySelector('.aya.playing, .num.playing');
+    if (prev) prev.classList.remove('playing');
+    setPInfo('سورة ' + SURAHS[s - 1].name + ' · ' + recName() + ' · سورة كاملة — من الإنترنت');
+    if (AU && !AU.paused) { try { AU.pause(); } catch (e) {} }
+    AU.__surah = s;
+    AU.src = surahUrl(s);
+    var pr = AU.play();
+    if (pr && pr.catch) pr.catch(function () { setPInfo('اضغط ▶ للتشغيل'); });
+  }
+  function curSurah() {
+    if (AU && AU.__surah) return AU.__surah;
+    if (P_REFS && P_REFS[P_IDX]) return P_REFS[P_IDX].s;
+    return 1;
+  }
   function mkAudio() {
     var a = new Audio();
     a.preload = 'auto';
@@ -2195,6 +2262,7 @@
     });
     a.addEventListener('ended', function () {
       if (st.repeat) { a.currentTime = 0; a.play().catch(function () {}); return; }
+      if (surahMode()) { var n = curSurah() + 1; if (n <= 114) playSurahWhole(n); else { setPlayIcon(false); setPInfo('انتهت'); } return; }
       playAt(P_IDX + 1);
     });
     return a;
@@ -2214,22 +2282,23 @@
       for (var i = 0; i < refs.length; i++) if (refs[i].a === focusA) { P_IDX = i; break; }
     }
     if (!AU) AU = mkAudio();
-    var prec = document.getElementById('prec');
-    if (prec) prec.onchange = function () {
-      st.reciter = prec.value; set('reciter', st.reciter);
-      CACHE = null;
-      updateDlBtn();
-      if (!AU.paused) playAt(P_IDX); else setPInfo('القارئ: ' + prec.options[prec.selectedIndex].textContent);
-    };
+    var precB = document.getElementById('precBtn');
+    if (precB) precB.onclick = function () { go('#/reciters'); };
     var pp = document.getElementById('pplay');
     if (pp) pp.onclick = function () {
       if (AU.paused) playAt(AU.src ? P_IDX : P_IDX);
       else AU.pause();
     };
     var pn = document.getElementById('pnext');
-    if (pn) pn.onclick = function () { playAt(P_IDX + 1); };
+    if (pn) pn.onclick = function () {
+      if (surahMode()) { var n = curSurah() + 1; if (n <= 114) playSurahWhole(n); return; }
+      playAt(P_IDX + 1);
+    };
     var pv = document.getElementById('pprev');
-    if (pv) pv.onclick = function () { playAt(P_IDX - 1); };
+    if (pv) pv.onclick = function () {
+      if (surahMode()) { var n = curSurah() - 1; if (n >= 1) playSurahWhole(n); return; }
+      playAt(P_IDX - 1);
+    };
     var pmode = document.getElementById('pmode');
     if (pmode) pmode.onclick = function () {
       st.pmode = document.querySelector('.mushaf') ? 'text' : 'page';
@@ -2251,8 +2320,11 @@
       AU.currentTime = Math.max(0, Math.min(AU.duration, ratio * AU.duration));
     };
     setPlayIcon(false);
-    setPInfo('⤓ بيحمّل السورة على الجهاز للاستماع بدون إنترنت');
-    updateDlBtn();
+    var pdl2 = document.getElementById('pdl');
+    if (pdl2) pdl2.style.display = surahMode() ? 'none' : '';
+    if (surahMode()) setPInfo('القارئ: ' + recName() + ' · سورة كاملة من الإنترنت');
+    else setPInfo('⤓ بيحمّل السورة على الجهاز للاستماع بدون إنترنت');
+    if (!surahMode()) updateDlBtn();
   }
   function setPlayIcon(on) {
     var b = document.getElementById('pplay');
@@ -2274,6 +2346,7 @@
   }
   function playAt(i) {
     if (!P_REFS || !P_REFS.length) return;
+    if (surahMode()) { playSurahWhole(P_REFS[i].s); return; }
     if (i < 0) i = 0;
     if (i >= P_REFS.length) { AU.pause(); setPlayIcon(false); setPInfo('انتهت'); return; }
     P_IDX = i;
