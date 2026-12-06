@@ -75,6 +75,7 @@
     size: get('size', 1),
     line: get('line', 1),
     mode: get('mode', 'surah'),
+    pmode: get('pmode', 'auto'),
     last: get('last', null),
     marks: get('marks', []),
     days: get('days', {}),
@@ -397,7 +398,8 @@
         html += '<div class="runhead"><span>سورة ' + esc(SURAHS[f.s - 1].name) + '</span>' +
           '<span>الجزء ' + num(juzOf(f.s, f.a)) + '</span></div>';
       }
-      var mp = (kind === 'p') ? mushafPage(n) : null;
+      var wantPage = st.pmode === 'page' || (st.pmode !== 'text' && window.innerWidth >= 360);
+      var mp = (kind === 'p' && wantPage) ? mushafPage(n) : null;
       if (mp) html += mp;
       else html += '<div class="ayat">' + renderRefs(refs, { showSurahHeads: true }) + '</div>';
     }
@@ -405,6 +407,7 @@
 
     html += '<div class="pbar" id="pbar">' +
       '<div class="pprog" id="pprog"><i id="pfill"></i></div>' +
+      (kind === 'p' ? '<button class="pb pm" id="pmode" aria-label="تبديل بين عرض الصفحة والنص">' + (mp ? 'نص' : 'صفحة') + '</button>' : '') +
       '<button class="pb" id="pprev" aria-label="السابق">⏮</button>' +
       '<button class="pb play" id="pplay" aria-label="تشغيل">▶</button>' +
       '<button class="pb" id="pnext" aria-label="التالي">⏭</button>' +
@@ -1490,6 +1493,12 @@
     if (pn) pn.onclick = function () { playAt(P_IDX + 1); };
     var pv = document.getElementById('pprev');
     if (pv) pv.onclick = function () { playAt(P_IDX - 1); };
+    var pmode = document.getElementById('pmode');
+    if (pmode) pmode.onclick = function () {
+      st.pmode = document.querySelector('.mushaf') ? 'text' : 'page';
+      set('pmode', st.pmode);
+      route();
+    };
     var pdl = document.getElementById('pdl');
     if (pdl) pdl.onclick = downloadSurah;
     var pr = document.getElementById('prep');
