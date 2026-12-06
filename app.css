@@ -417,3 +417,9 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 .th-body h4 { font-family:var(--ui); font-size:13px; color:var(--muted); margin:14px 0 6px; font-weight:600; }
 .th-body p { font-family:var(--ui); font-size:15px; line-height:1.95; margin:0 0 10px; }
 .quick .sbox { min-width:0; }
+.sim-list { display:flex; flex-direction:column; gap:8px; max-height:56vh; overflow:auto; margin:6px 0; }
+.sim-row { display:block; padding:10px 12px; border-radius:14px; background:var(--surface2); border:1px solid var(--line); text-decoration:none; color:inherit; }
+.sim-m { display:block; font-family:var(--ui); font-size:12px; color:var(--muted); }
+.sim-t { display:block; font-family:var(--quran); font-size:18px; line-height:1.9; margin-top:4px; }
+.res-count { font-family:var(--ui); font-size:12px; color:var(--muted); padding:6px 2px; }
+.rrow .r-m { display:block; font-family:var(--ui); font-size:12px; color:var(--muted); margin-bottom:5px; }
