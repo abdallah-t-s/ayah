@@ -530,3 +530,16 @@ button { font-family: inherit; font-size: inherit; color: inherit; background: n
 
 .dlrow { margin-bottom: 8px; }
 .dlrow select { min-width: 0; max-width: 100%; }
+
+/* ---------- أحكام التجويد ---------- */
+.t0 { color:#0d7f6f; } .t1 { color:#9aa0a6; } .t2 { color:#1f7a3f; } .t3 { color:#2e8b57; }
+.t4 { color:#3c9d6b; } .t5 { color:#4a7fb5; } .t6 { color:#2f6f9f; } .t7 { color:#b06a00; }
+.t8 { color:#c98a2a; } .t9 { color:#a3316b; } .t10 { color:#7a7f87; } .t11 { color:#c0392b; }
+.t12 { color:#d4694f; } .t13 { color:#b23a48; } .t14 { color:#e08a5b; } .t15 { color:#5b4b8a; }
+.t16 { color:#a0a4a8; }
+.ms-lg { position:relative; margin-top:8px; padding-top:6px; border-top:1px dashed var(--line); font-family:var(--ui); }
+.ms-lg b { display:block; font-size:11px; color:var(--accent); margin-bottom:5px; }
+.ms-lg-w { display:flex; flex-wrap:wrap; gap:4px 10px; }
+.ms-lg-i { font-size:11px; color:var(--muted); display:inline-flex; align-items:center; gap:4px; }
+.ms-lg-i i { font-style:normal; font-size:12px; }
+.ms-lg-n { font-size:10.5px; color:var(--muted); margin-top:6px; line-height:1.6; }
